@@ -1,72 +1,214 @@
-import {
-  Color3,
-  Mesh,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  TransformNode
-} from '@babylonjs/core';
+import { Color3, Color4, DirectionalLight, Engine, HemisphericLight, Scene, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
+import { GameConfig } from '../core/GameConfig';
+import { PerformanceManager } from '../core/PerformanceManager';
+import { SoldierModel } from '../player/SoldierModel';
+import { CameraRig } from '../systems/CameraRig';
+import { CombatAndVehicles } from '../systems/CombatAndVehicles';
+import { DropPhase, DropSystem } from '../systems/DropSystem';
+import { InputManager } from '../systems/InputManager';
+import { MarmaraWorld } from '../world/MarmaraWorld';
 
-export type DropPhase = 'plane' | 'parachute' | 'landed';
+export interface HudTelemetry {
+  regionLabel: string;
+  health: number;
+  armor: number;
+  weaponName: string;
+  ammoText: string;
+  alive: number;
+  zoneRadius: number;
+  vehicleLabel: string;
+  promptText: string;
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
+  dropPhase: DropPhase;
+}
 
-export class DropSystem {
-  public phase: DropPhase = 'plane';
-  private readonly planeMesh: Mesh;
-  private readonly chuteRoot: TransformNode;
-  private planeProgress = 0;
+export class BaseScene {
+  private readonly scene: Scene;
+  private readonly world: MarmaraWorld;
+  private readonly combat: CombatAndVehicles;
+  private readonly perf: PerformanceManager;
+  private readonly playerRoot: TransformNode;
+  private readonly soldier: SoldierModel;
+  private readonly cameraRig: CameraRig;
+  private readonly dropSystem: DropSystem;
+  private readonly input: InputManager;
 
-  constructor(scene: Scene, playerRoot: TransformNode) {
-    // Nakliye Uçağı Modeli
-    this.planeMesh = MeshBuilder.CreateBox('transportPlane', { width: 6, height: 3.5, depth: 22 }, scene);
-    const wings = MeshBuilder.CreateBox('planeWings', { width: 28, height: 0.5, depth: 4 }, scene);
-    wings.parent = this.planeMesh;
+  private stance: 'stand' | 'crouch' | 'prone' = 'stand';
+  private verticalVelocity = 0;
+  private isGrounded = false;
+  private onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void;
+  private onHudUpdate?: (data: HudTelemetry) => void;
 
-    const planeMat = new StandardMaterial('planeMat', scene);
-    planeMat.diffuseColor = new Color3(0.22, 0.26, 0.24);
-    this.planeMesh.material = planeMat;
-    wings.material = planeMat;
-    this.planeMesh.isPickable = false;
-    wings.isPickable = false;
+  constructor(engine: Engine | WebGPUEngine, input: InputManager, isMobile: boolean, onPerspectiveChange?: (m: 'FPS' | 'TPS') => void, onHudUpdate?: (d: HudTelemetry) => void) {
+    this.input = input;
+    this.onPerspectiveChange = onPerspectiveChange;
+    this.onHudUpdate = onHudUpdate;
 
-    // Paraşüt Kubbesi
-    this.chuteRoot = new TransformNode('parachuteRoot', scene);
-    this.chuteRoot.parent = playerRoot;
-    this.chuteRoot.position.y = 2.6;
+    this.scene = new Scene(engine);
+    this.scene.clearColor = new Color4(0.53, 0.72, 0.88, 1.0);
+    this.scene.fogMode = Scene.FOGMODE_EXP2;
+    this.scene.fogColor = new Color3(0.65, 0.78, 0.88);
 
-    const canopy = MeshBuilder.CreateSphere('chuteCanopy', { diameter: 4.5, slice: 0.5 }, scene);
-    canopy.parent = this.chuteRoot;
-    const chuteMat = new StandardMaterial('chuteMat', scene);
-    chuteMat.diffuseColor = new Color3(0.85, 0.32, 0.18);
-    canopy.material = chuteMat;
-    canopy.isPickable = false;
+    this.perf = new PerformanceManager(engine, this.scene, isMobile);
+    const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), this.scene);
+    hemi.intensity = 0.7;
+    const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.4), this.scene);
+    sun.intensity = 1.25;
 
-    this.chuteRoot.setEnabled(false);
-    this.planeMesh.position.set(-1850, 260, -150);
+    this.world = new MarmaraWorld(this.scene);
+    this.combat = new CombatAndVehicles(this.scene, this.world);
+    this.playerRoot = new TransformNode('playerRoot', this.scene);
+    this.playerRoot.position = new Vector3(-1850, 256, -150);
+
+    this.soldier = new SoldierModel(this.scene, this.playerRoot);
+    this.cameraRig = new CameraRig(this.scene, this.playerRoot);
+    this.dropSystem = new DropSystem(this.scene, this.playerRoot);
+
+    this.soldier.setPerspective('TPS', this.cameraRig.getCamera());
+    this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
   }
 
-  public jumpFromPlane(): void {
-    if (this.phase !== 'plane') return;
-    this.phase = 'parachute';
-    this.chuteRoot.setEnabled(true);
-  }
-
-  public updatePlane(dt: number, playerRoot: TransformNode): void {
-    // İstanbul (-1850) -> Akçakoca (+1500) rotası
-    this.planeProgress = Math.min(1, this.planeProgress + dt * 0.018);
-    const px = -1850 + this.planeProgress * 3350;
-    const pz = -150 + Math.sin(this.planeProgress * Math.PI) * 180;
-    this.planeMesh.position.set(px, 260, pz);
-    this.planeMesh.rotation.y = Math.PI / 2;
-
-    if (this.phase === 'plane') {
-      playerRoot.position.set(px, 256, pz);
-      if (this.planeProgress >= 0.98) this.jumpFromPlane();
+  private checkWallCollision(pos: Vector3): boolean {
+    const r = 0.45;
+    for (const b of this.world.buildingBounds) {
+      if (pos.x + r > b.minimumWorld.x && pos.x - r < b.maximumWorld.x && pos.z + r > b.minimumWorld.z && pos.z - r < b.maximumWorld.z && pos.y < b.maximumWorld.y) return true;
     }
+    return false;
   }
 
-  public onLanded(): void {
-    if (this.phase === 'landed') return;
-    this.phase = 'landed';
-    this.chuteRoot.setEnabled(false);
+  public update(dt: number): void {
+    const state = this.input.poll();
+    if (state.cameraTogglePressed) {
+      const mode = this.cameraRig.togglePerspective();
+      this.soldier.setPerspective(mode, this.cameraRig.getCamera());
+      this.onPerspectiveChange?.(mode);
+    }
+
+    this.cameraRig.update(state.lookDeltaX, state.lookDeltaY, dt, state.aimHeld);
+    this.dropSystem.updatePlane(dt, this.playerRoot);
+
+    let promptText = '';
+    let speedNow = 0;
+    const scaleY = this.stance === 'prone' ? 0.35 : this.stance === 'crouch' ? 0.65 : 1;
+
+    if (this.dropSystem.phase === 'plane') {
+      this.soldier.root.setEnabled(false);
+      promptText = '[BOŞLUK] Uçaktan Paraşütle Atla';
+      if (state.jumpPressed) {
+        this.dropSystem.jumpFromPlane();
+        this.soldier.root.setEnabled(true);
+      }
+    } else if (this.dropSystem.phase === 'parachute') {
+      promptText = 'Paraşütle Süzülüyorsun (WASD)';
+      const yaw = this.cameraRig.getYaw();
+      const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).scale(state.moveZ).add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
+      if (dir.lengthSquared() > 0.001) {
+        dir.normalize();
+        this.soldier.root.rotation.y = Math.atan2(dir.x, dir.z);
+        this.playerRoot.position.addInPlace(dir.scale(26 * dt));
+      }
+      this.playerRoot.position.y -= 16 * dt;
+      const gY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
+      if (this.playerRoot.position.y <= gY) {
+        this.playerRoot.position.y = gY;
+        this.isGrounded = true;
+        this.dropSystem.onLanded();
+      }
+    } else {
+      if (state.crouchPressed) this.stance = this.stance === 'crouch' ? 'stand' : 'crouch';
+      if (state.pronePressed) this.stance = this.stance === 'prone' ? 'stand' : 'prone';
+      this.cameraRig.setEyeHeight(GameConfig.PLAYER.eyeHeight * scaleY);
+
+      if (state.fireHeld && !this.combat.mountedVehicle) {
+        if (this.combat.tryFire(this.cameraRig.getCamera(), (p, y) => this.cameraRig.addRecoil(p, y))) this.soldier.triggerFireEffect();
+      }
+      if (state.reloadPressed) this.combat.reload();
+
+      const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
+      const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
+
+      if (this.combat.mountedVehicle) {
+        promptText = `[F] ${this.combat.mountedVehicle.name} İn`;
+        if (state.interactPressed) {
+          this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
+          this.combat.mountedVehicle = null;
+          this.soldier.root.setEnabled(true);
+        }
+      } else if (veh) {
+        promptText = `[F] ${veh.name} Bin`;
+        if (state.interactPressed) {
+          this.combat.mountedVehicle = veh;
+          this.soldier.root.setEnabled(false);
+        }
+      } else if (lootIdx >= 0) {
+        const item = this.world.lootDrops[lootIdx];
+        promptText = `[F] Al: ${item.label}`;
+        if (state.interactPressed) {
+          if (item.type === 'armor') this.combat.armor = Math.min(100, this.combat.armor + item.amount);
+          else this.combat.health = Math.min(100, this.combat.health + item.amount);
+          this.combat.reserveAmmo += 30;
+          item.mesh.dispose();
+          this.world.lootDrops.splice(lootIdx, 1);
+        }
+      }
+
+      if (this.combat.mountedVehicle) {
+        this.combat.updateMatchAndVehicles(dt, this.playerRoot.position, state.moveZ, state.moveX);
+        this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position);
+      } else {
+        this.combat.updateMatchAndVehicles(dt, this.playerRoot.position, 0, 0);
+        const yaw = this.cameraRig.getYaw();
+        const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).scale(state.moveZ).add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
+        if (dir.lengthSquared() > 0.001) {
+          dir.normalize();
+          this.soldier.root.rotation.y = Math.atan2(dir.x, dir.z);
+          const mult = this.stance === 'prone' ? 0.35 : this.stance === 'crouch' ? 0.6 : 1;
+          speedNow = (state.sprint && this.stance === 'stand' ? GameConfig.PLAYER.sprintSpeed : GameConfig.PLAYER.walkSpeed) * mult;
+          const next = this.playerRoot.position.add(dir.scale(speedNow * dt));
+          if (!this.checkWallCollision(next)) {
+            this.playerRoot.position.x = next.x;
+            this.playerRoot.position.z = next.z;
+          }
+        }
+        if (state.jumpPressed && this.isGrounded && this.stance === 'stand') {
+          this.verticalVelocity = GameConfig.PLAYER.jumpForce;
+          this.isGrounded = false;
+        }
+        this.verticalVelocity += GameConfig.PLAYER.gravity * dt;
+        this.playerRoot.position.y += this.verticalVelocity * dt;
+        const gY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
+        if (this.playerRoot.position.y <= gY) {
+          this.playerRoot.position.y = gY;
+          this.verticalVelocity = 0;
+          this.isGrounded = true;
+        }
+      }
+    }
+
+    this.soldier.update(dt, speedNow, scaleY, state.aimHeld);
+    this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
+    const reg = this.world.getNearestRegion(this.playerRoot.position);
+    const w = this.combat.getCurrentWeapon();
+
+    this.onHudUpdate?.({
+      regionLabel: `${reg.city} • ${reg.district}`,
+      health: Math.round(this.combat.health),
+      armor: Math.round(this.combat.armor),
+      weaponName: w.name,
+      ammoText: this.combat.isReloading ? 'Dolduruluyor...' : `${this.combat.ammoInMag} / ${this.combat.reserveAmmo}`,
+      alive: this.combat.alivePlayers,
+      zoneRadius: Math.round(this.combat.zoneRadius),
+      vehicleLabel: this.combat.mountedVehicle ? `${this.combat.mountedVehicle.name} (%${Math.round(this.combat.mountedVehicle.fuel)})` : '',
+      promptText,
+      playerX: this.playerRoot.position.x,
+      playerZ: this.playerRoot.position.z,
+      playerYaw: this.cameraRig.getYaw(),
+      dropPhase: this.dropSystem.phase
+    });
   }
+
+  public getScene(): Scene { return this.scene; }
+  public dispose(): void { this.scene.dispose(); }
 }
