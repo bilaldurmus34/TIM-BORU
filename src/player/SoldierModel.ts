@@ -1,6 +1,5 @@
 import {
   AbstractMesh,
-  AnimationGroup,
   Color3,
   Mesh,
   MeshBuilder,
@@ -12,21 +11,17 @@ import {
   UniversalCamera,
   Vector3
 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
-
-const RIGGED_CHAR_BASE =
-  'https://githubusercontent.com';
 
 export class SoldierModel {
   public readonly root: TransformNode;
   private readonly fallbackBody: TransformNode;
   private riggedMeshes: AbstractMesh[] = [];
-  private animGroups: AnimationGroup[] = [];
   private hasRigged = false;
 
   private readonly weaponRoot: TransformNode;
   private readonly muzzleFlash: Mesh;
   private recoilKick = 0;
+  private isWalking = false;
 
   constructor(private readonly scene: Scene, parentAnchor: TransformNode, onLoaded?: (meshes: AbstractMesh[]) => void) {
     this.root = new TransformNode('soldierRoot', scene);
@@ -39,16 +34,11 @@ export class SoldierModel {
     camoMat.albedoColor = new Color3(0.19, 0.26, 0.17);
     camoMat.roughness = 0.82;
 
-    const armorMat = new PBRMaterial('armorPBR', scene);
-    armorMat.albedoColor = new Color3(0.11, 0.13, 0.11);
-    armorMat.roughness = 0.55;
-
     const gunMat = new PBRMaterial('gunMetalPBR', scene);
     gunMat.albedoColor = new Color3(0.08, 0.09, 0.1);
     gunMat.roughness = 0.28;
     gunMat.metallic = 0.9;
 
-    // Geçici yedek gövde (.glb 1 saniyede inene kadar)
     const torso = MeshBuilder.CreateCapsule('fbTorso', { height: 1.65, radius: 0.24 }, scene);
     torso.parent = this.fallbackBody;
     torso.position.y = 0.85;
@@ -87,37 +77,36 @@ export class SoldierModel {
     initialMeshes.forEach((m) => (m.isPickable = false));
     onLoaded?.(initialMeshes);
 
-    this.loadRiggedModel(onLoaded);
+    this.loadHumanCharacter(onLoaded);
   }
 
-  private async loadRiggedModel(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
+  private async loadHumanCharacter(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
       const res = await SceneLoader.ImportMeshAsync(
-        '',
-        RIGGED_CHAR_BASE,
-        'CesiumMan.glb',
-        this.scene,
-        undefined,
-        '.glb'
+        'him',
+        'https://babylonjs.com',
+        'Dude.babylon',
+        this.scene
       );
-      const glbRoot = res.meshes.at(0);
-      if (!glbRoot) return;
+      const dude = res.meshes.at(0);
+      if (!dude) return;
 
-      // Gerçek insan modeli indi -> yedek gövdeyi tamamen yok et
       this.fallbackBody.dispose();
-
-      glbRoot.parent = this.root;
-      glbRoot.scaling = new Vector3(1.12, 1.12, 1.12);
-      glbRoot.rotationQuaternion = null;
-      glbRoot.rotation.y = Math.PI;
+      dude.parent = this.root;
+      dude.scaling = new Vector3(0.026, 0.026, 0.026);
+      dude.rotation.y = Math.PI;
 
       this.riggedMeshes = res.meshes;
-      this.animGroups = res.animationGroups;
       this.hasRigged = true;
       this.riggedMeshes.forEach((m) => (m.isPickable = false));
+
+      if (res.skeletons.length > 0) {
+        this.scene.beginAnimation(res.skeletons.at(0)!, 0, 100, true, 1.0);
+        this.isWalking = true;
+      }
       onLoaded?.(this.riggedMeshes);
     } catch (err) {
-      console.error('3D insan modeli yükleme hatası:', err);
+      console.error('İnsan modeli yüklenemedi:', err);
     }
   }
 
@@ -152,12 +141,14 @@ export class SoldierModel {
     this.root.scaling.y = stanceScaleY;
     this.recoilKick = Math.max(0, this.recoilKick - dt * 0.6);
 
-    const anim = this.animGroups.at(0);
-    if (anim) {
-      if (speed > 0.25) {
-        if (!anim.isPlaying) anim.start(true, speed > 7.5 ? 1.5 : 1.0);
-      } else if (anim.isPlaying) {
-        anim.stop();
+    const skel = this.scene.skeletons.at(0);
+    if (skel) {
+      if (speed > 0.25 && !this.isWalking) {
+        this.scene.beginAnimation(skel, 0, 100, true, speed > 7.5 ? 1.4 : 1.0);
+        this.isWalking = true;
+      } else if (speed <= 0.25 && this.isWalking) {
+        this.scene.stopAnimation(skel);
+        this.isWalking = false;
       }
     }
 
