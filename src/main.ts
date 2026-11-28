@@ -1,6 +1,7 @@
 import './style.css';
 import { EngineManager } from './core/EngineManager';
 import { GameConfig } from './core/GameConfig';
+import { SoundEngine } from './core/SoundEngine';
 import { BaseScene } from './scenes/BaseScene';
 import { InputManager } from './systems/InputManager';
 import { InventoryModal } from './ui/InventoryModal';
@@ -15,6 +16,7 @@ async function bootstrap(): Promise<void> {
   const engineManager = new EngineManager(canvas);
   const engine = await engineManager.initialize();
 
+  const sound = new SoundEngine();
   const inputManager = new InputManager(canvas);
   let hud: MobileControls | null = null;
   let invModal: InventoryModal | null = null;
@@ -32,7 +34,10 @@ async function bootstrap(): Promise<void> {
       if (item.effectType === 'heal') baseScene.combat.health = Math.min(100, baseScene.combat.health + item.effectValue);
       else baseScene.combat.armor = Math.min(100, baseScene.combat.armor + item.effectValue);
     },
-    onSelectWeapon: (idx) => baseScene.selectWeaponSlot(idx),
+    onSelectWeapon: (idx) => {
+      baseScene.selectWeaponSlot(idx);
+      sound.playReload();
+    },
     getCurrentWeaponIndex: () => baseScene.combat.weaponIndex,
     getStatsText: () => `Can: ${Math.round(baseScene.combat.health)} | Zırh: ${Math.round(baseScene.combat.armor)}`
   });
@@ -42,12 +47,24 @@ async function bootstrap(): Promise<void> {
     platform,
     inputManager,
     () => invModal?.toggle(),
-    () => baseScene.throwPlayerGrenade()
+    () => {
+      baseScene.throwPlayerGrenade();
+      setTimeout(() => sound.playExplosion(), 3000);
+    }
   );
 
-  new MainMenu(uiRoot, platform, engineManager.getBackend(), (_mode) => {
+  new MainMenu(uiRoot, platform, engineManager.getBackend(), () => {
     inputManager.setEnabled(true);
     hud?.show();
+  });
+
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && document.pointerLockElement && baseScene.combat.ammoInMag > 0) {
+      sound.playGunshot(baseScene.combat.weaponIndex === 2);
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyR') sound.playReload();
   });
 
   engine.runRenderLoop(() => {
