@@ -1,9 +1,9 @@
 import {
+  AbstractMesh,
   Color3,
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
-  Mesh,
   MeshBuilder,
   Scene,
   ShadowGenerator,
@@ -15,8 +15,7 @@ export class RealisticAtmosphere {
   public readonly sunLight: DirectionalLight;
   public readonly shadowGenerator: ShadowGenerator;
 
-  constructor(private readonly scene: Scene) {
-    // 1. Atmosferik Gökyüzü Kubbesi (Ufuk çizgisi + Güneş parıltısı)
+  constructor(scene: Scene) {
     const skyDome = MeshBuilder.CreateSphere('skyDome', { diameter: 6500, segments: 24 }, scene);
     skyDome.isPickable = false;
 
@@ -37,13 +36,11 @@ export class RealisticAtmosphere {
     skyMat.disableLighting = true;
     skyDome.material = skyMat;
 
-    // 2. Doğal Gökyüzü ve Zemin Yansıma Işığı
     const hemi = new HemisphericLight('hemiLight', new Vector3(0, 1, 0), scene);
     hemi.intensity = 0.55;
     hemi.diffuse = new Color3(0.85, 0.92, 1.0);
     hemi.groundColor = new Color3(0.28, 0.25, 0.2);
 
-    // 3. Altın Saat Güneş Işığı ve Gerçek Zamanlı Gölgeler
     this.sunLight = new DirectionalLight('sunLight', new Vector3(-0.6, -1.0, 0.45), scene);
     this.sunLight.position = new Vector3(-1200, 450, -400);
     this.sunLight.intensity = 1.65;
@@ -53,13 +50,12 @@ export class RealisticAtmosphere {
     this.shadowGenerator.useBlurExponentialShadowMap = true;
     this.shadowGenerator.blurKernel = 16;
 
-    // 4. Atmosferik Derinlik Sisi
     scene.fogMode = Scene.FOGMODE_EXP2;
     scene.fogColor = new Color3(0.74, 0.83, 0.89);
     scene.fogDensity = 0.00055;
   }
 
-  public addShadowCaster(mesh: Mesh): void {
+  public addShadowCaster(mesh: AbstractMesh): void {
     this.shadowGenerator.addShadowCaster(mesh, true);
   }
 }
