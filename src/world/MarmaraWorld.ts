@@ -94,7 +94,7 @@ export class MarmaraWorld {
     const towerMat = new StandardMaterial('towerMat', this.scene);
     towerMat.diffuseColor = new Color3(0.82, 0.84, 0.86);
 
-    const bridgeZs =;
+        const bridgeZs = new Array<number>(115, 420);
     bridgeZs.forEach((bz, idx) => {
       const deck = MeshBuilder.CreateBox(`bDeck_${idx}`, { width: 110, height: 1.2, depth: 14 }, this.scene);
       deck.position.set(-1667, 13.4, bz);
