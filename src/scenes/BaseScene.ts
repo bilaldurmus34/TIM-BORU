@@ -1,6 +1,7 @@
-import { Color3, Color4, DirectionalLight, Engine, HemisphericLight, Scene, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
+import { Color4, Engine, Scene, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
+import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
 import { SoldierModel } from '../player/SoldierModel';
 import { CameraRig } from '../systems/CameraRig';
 import { CombatAndVehicles } from '../systems/CombatAndVehicles';
@@ -27,6 +28,7 @@ export interface HudTelemetry {
 
 export class BaseScene {
   private readonly scene: Scene;
+  private readonly atmosphere: RealisticAtmosphere;
   private readonly world: MarmaraWorld;
   public readonly combat: CombatAndVehicles;
   private readonly tactical: TacticalMechanics;
@@ -43,21 +45,22 @@ export class BaseScene {
   private onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void;
   private onHudUpdate?: (data: HudTelemetry) => void;
 
-  constructor(engine: Engine | WebGPUEngine, input: InputManager, isMobile: boolean, onPerspectiveChange?: (m: 'FPS' | 'TPS') => void, onHudUpdate?: (d: HudTelemetry) => void) {
+  constructor(
+    engine: Engine | WebGPUEngine,
+    input: InputManager,
+    isMobile: boolean,
+    onPerspectiveChange?: (m: 'FPS' | 'TPS') => void,
+    onHudUpdate?: (d: HudTelemetry) => void
+  ) {
     this.input = input;
     this.onPerspectiveChange = onPerspectiveChange;
     this.onHudUpdate = onHudUpdate;
 
     this.scene = new Scene(engine);
-    this.scene.clearColor = new Color4(0.53, 0.72, 0.88, 1.0);
-    this.scene.fogMode = Scene.FOGMODE_EXP2;
-    this.scene.fogColor = new Color3(0.65, 0.78, 0.88);
+    this.scene.clearColor = new Color4(0.45, 0.65, 0.85, 1.0);
 
+    this.atmosphere = new RealisticAtmosphere(this.scene);
     this.perf = new PerformanceManager(engine, this.scene, isMobile);
-    const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), this.scene);
-    hemi.intensity = 0.7;
-    const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.4), this.scene);
-    sun.intensity = 1.25;
 
     this.world = new MarmaraWorld(this.scene);
     this.combat = new CombatAndVehicles(this.scene, this.world);
@@ -66,6 +69,8 @@ export class BaseScene {
     this.playerRoot.position = new Vector3(-1850, 256, -150);
 
     this.soldier = new SoldierModel(this.scene, this.playerRoot);
+    this.soldier.root.getChildMeshes().forEach((m) => this.atmosphere.addShadowCaster(m));
+
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
     this.dropSystem = new DropSystem(this.scene, this.playerRoot);
 
@@ -93,7 +98,13 @@ export class BaseScene {
   private checkWallCollision(pos: Vector3): boolean {
     const r = 0.45;
     for (const b of this.world.buildingBounds) {
-      if (pos.x + r > b.minimumWorld.x && pos.x - r < b.maximumWorld.x && pos.z + r > b.minimumWorld.z && pos.z - r < b.maximumWorld.z && pos.y < b.maximumWorld.y) return true;
+      if (
+        pos.x + r > b.minimumWorld.x &&
+        pos.x - r < b.maximumWorld.x &&
+        pos.z + r > b.minimumWorld.z &&
+        pos.z - r < b.maximumWorld.z &&
+        pos.y < b.maximumWorld.y
+      ) return true;
     }
     return false;
   }
