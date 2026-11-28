@@ -1,6 +1,5 @@
 import {
   Color3,
-  CubeTexture,
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
@@ -21,7 +20,6 @@ export class UnrealLightingAndGI {
   }
 
   private setupEnvironmentReflection(): void {
-    // Metal, su ve cam yüzeylerin gerçekçi yansıma yapması için IBL çevre dokusu
     const tex = new DynamicTexture('iblSkyTex', { width: 64, height: 64 }, this.scene, false);
     const ctx = tex.getContext();
     const grad = ctx.createLinearGradient(0, 0, 0, 64);
@@ -36,7 +34,6 @@ export class UnrealLightingAndGI {
   }
 
   private setupBounceLighting(): void {
-    // Zemin ve denizden yukarı seken dolaylı ışık (Global Illumination simülasyonu)
     const groundBounce = new DirectionalLight('groundBounceLight', new Vector3(0.4, 0.85, -0.35), this.scene);
     groundBounce.intensity = 0.35;
     groundBounce.diffuse = new Color3(0.45, 0.58, 0.42);
