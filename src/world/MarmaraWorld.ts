@@ -62,10 +62,10 @@ export class MarmaraWorld {
   }
 
   public getHeightAt(x: number, z: number): number {
-    if (z > 620) return -3.5; // Karadeniz
-    if (x > -1690 && x < -1645 && z > -350 && z < 620) return -4.0; // İstanbul Boğazı
-    if (x > -1150 && x < -560 && z > -385 && z < -290) return -4.0; // İzmit Körfezi
-    if (Math.hypot(x + 150, z + 360) < 90) return -2.5; // Sapanca Gölü
+    if (z > 620) return -3.5;
+    if (x > -1690 && x < -1645 && z > -350 && z < 620) return -4.0;
+    if (x > -1150 && x < -560 && z > -385 && z < -290) return -4.0;
+    if (Math.hypot(x + 150, z + 360) < 90) return -2.5;
 
     const kartepeDist = Math.hypot(x + 350, z + 480);
     const mountain = Math.max(0, 75 - kartepeDist * 0.24);
@@ -74,7 +74,11 @@ export class MarmaraWorld {
   }
 
   private createWaterBodies(): void {
-    const sea = MeshBuilder.CreateGround('seaMesh', { width: 5400, height: 3200, subdivisions: 2 }, this.scene);
+    const sea = MeshBuilder.CreateGround(
+      'seaMesh',
+      { width: 5400, height: 3200, subdivisions: 2 },
+      this.scene
+    );
     sea.position.y = -0.6;
     sea.isPickable = false;
     const mat = new StandardMaterial('seaMat', this.scene);
@@ -148,18 +152,25 @@ export class MarmaraWorld {
         if (by < 0) continue;
 
         const h = reg.city === 'İstanbul' ? 14 + (i % 3) * 6 : 6 + (i % 2) * 3.5;
-        const bMesh = MeshBuilder.CreateBox(`bld_${rIdx}_${i}`, { width: 12, height: h, depth: 12 }, this.scene);
+        const bMesh = MeshBuilder.CreateBox(
+          `bld_${rIdx}_${i}`,
+          { width: 12, height: h, depth: 12 },
+          this.scene
+        );
         bMesh.position.set(bx, by + h / 2, bz);
         bMesh.material = reg.isMilitary ? milMat : cityMat;
         bMesh.computeWorldMatrix(true);
         this.buildingBounds.push(bMesh.getBoundingInfo().boundingBox);
       }
 
-      // Her bölgeye ganimet sandığı yerleştir (Askerî bölgelerde daha yüksek)
       const lx = reg.x + 8;
       const lz = reg.z + 8;
       const ly = Math.max(0.4, this.getHeightAt(lx, lz));
-      const box = MeshBuilder.CreateBox(`loot_${rIdx}`, { width: 0.9, height: 0.6, depth: 0.7 }, this.scene);
+      const box = MeshBuilder.CreateBox(
+        `loot_${rIdx}`,
+        { width: 0.9, height: 0.6, depth: 0.7 },
+        this.scene
+      );
       box.position.set(lx, ly + 0.3, lz);
       box.material = lootMat;
       box.isPickable = false;
@@ -173,7 +184,6 @@ export class MarmaraWorld {
       });
     });
 
-    // Kartepe - Düzce ormanları (InstancedMesh)
     const baseTree = MeshBuilder.CreateCylinder(
       'baseTree',
       { diameterTop: 0.3, diameterBottom: 4.5, height: 8, tessellation: 6 },
@@ -197,7 +207,7 @@ export class MarmaraWorld {
   }
 
   public getNearestRegion(pos: Vector3): RegionInfo {
-    let best = MARMARA_REGIONS;
+    let best: RegionInfo = MARMARA_REGIONS.at(0)!;
     let minDist = Infinity;
     for (const r of MARMARA_REGIONS) {
       const d = Math.hypot(r.x - pos.x, r.z - pos.z);
