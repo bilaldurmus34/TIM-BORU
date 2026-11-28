@@ -1,6 +1,12 @@
 import { ActiveBackend } from '../core/EngineManager';
 import { GameConfig, PlatformType } from '../core/GameConfig';
 
+export interface LobbyConfig {
+  mode: string;
+  camoHex: string;
+  serverUrl: string;
+}
+
 export class MainMenu {
   private readonly container: HTMLDivElement;
 
@@ -8,42 +14,88 @@ export class MainMenu {
     root: HTMLElement,
     platform: PlatformType,
     backend: ActiveBackend,
-    onStartGame: (mode: string) => void
+    onStartGame: (cfg: LobbyConfig) => void
   ) {
     this.container = document.createElement('div');
     this.container.className = 'main-menu-overlay';
-    const platformLabel = platform === 'pc' ? 'PC Havuzu (Klavye/Fare)' : 'Mobil Havuzu (Dokunmatik)';
+    const platformLabel = platform === 'pc' ? 'PC Havuzu' : 'Mobil Havuzu';
 
     this.container.innerHTML = `
-      <div class="menu-card">
-        <div class="menu-badge">TÜRKİYE BATTLE ROYALE • MARMARA HATTı</div>
+      <div class="menu-card" style="max-width:540px;">
+        <div class="menu-badge">TÜRKİYE BATTLE ROYALE • SEZON 1: MARMARA HATTı</div>
         <h1 class="menu-title">${GameConfig.GAME_TITLE}</h1>
-        <p class="menu-subtitle">Sürüm ${GameConfig.VERSION} • Motor: <strong>${backend}</strong></p>
-        <div class="menu-info-box">
-          <span>Harita: <strong>İstanbul – Kocaeli – Sakarya – Düzce – Akçakoca</strong></span>
+        <p class="menu-subtitle">Sürüm ${GameConfig.VERSION} • ${backend} • ${platformLabel}</p>
+
+        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap;">
+          <button class="tab-btn" data-tab="play" style="padding:6px 10px;background:#2563eb;color:#fff;border:none;border-radius:5px;cursor:pointer;">Lobi</button>
+          <button class="tab-btn" data-tab="gear" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Teçhizat</button>
+          <button class="tab-btn" data-tab="quests" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Görevler</button>
+          <button class="tab-btn" data-tab="net" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Çok Oyunculu</button>
         </div>
-        <div class="menu-info-box">
-          <span>Havuz: <strong>${platformLabel}</strong></span>
-          <select id="br-mode-select" style="background:#111827;color:#fff;border:1px solid #374151;padding:4px 8px;border-radius:4px;">
-            <option value="solo">Tekli (Solo)</option>
-            <option value="duo">İkili (Duo)</option>
-            <option value="squad">Takımlı (Squad)</option>
-          </select>
+
+        <div id="tab-play" class="menu-tab">
+          <div class="menu-info-box">
+            <span>Mod Seçimi:</span>
+            <select id="br-mode-select" style="background:#111827;color:#fff;border:1px solid #374151;padding:4px 8px;border-radius:4px;">
+              <option value="solo">Tekli (Solo)</option>
+              <option value="duo">İkili (Duo)</option>
+              <option value="squad">Takımlı (Squad)</option>
+            </select>
+          </div>
+          <div class="menu-info-box">
+            <span>Bölge: <strong>İstanbul – Kocaeli – Sakarya – Düzce – Akçakoca</strong></span>
+          </div>
         </div>
-        <button id="btn-start-match" class="btn-primary">MAÇA KATIL (İSTANBUL - KADIKÖY)</button>
+
+        <div id="tab-gear" class="menu-tab" style="display:none;">
+          <div class="menu-info-box">
+            <span>Üniforma Kamuflajı:</span>
+            <select id="camo-select" style="background:#111827;color:#fff;border:1px solid #374151;padding:4px 8px;border-radius:4px;">
+              <option value="#3d4f38">TSK Orman Yeşili</option>
+              <option value="#8c7a5b">Bozkır Çöl Kamuflajı</option>
+              <option value="#2b3440">Gece Operasyon Siyahı</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="tab-quests" class="menu-tab" style="display:none;text-align:left;font-size:13px;background:#111827;padding:10px;border-radius:6px;margin-bottom:10px;">
+          <div>• <strong>Günlük Görev 1:</strong> Kadıköy veya İzmit bölgesine paraşütle in</div>
+          <div>• <strong>Günlük Görev 2:</strong> Yardım Sandığı (Airdrop) aç ve JNG-90 Bora kuşan</div>
+          <div>• <strong>Sezon 1 Rütbe:</strong> Acemi Er (0 / 1000 XP)</div>
+        </div>
+
+        <div id="tab-net" class="menu-tab" style="display:none;">
+          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <span style="font-size:12px;">WebSocket Sunucu Adresi (Boş bırakılırsa Yerel Operasyon açılır):</span>
+            <input id="ws-url-input" type="text" placeholder="ws://localhost:3000" style="background:#0d1117;color:#fff;border:1px solid #374151;padding:6px;border-radius:4px;" />
+          </div>
+        </div>
+
+        <button id="btn-start-match" class="btn-primary" style="margin-top:8px;">OPERASYONU BAŞLAT</button>
         <p class="menu-controls-hint">
-          <strong>WASD</strong> Hareket • <strong>Sol Tık</strong> Ateş • <strong>Sağ Tık</strong> Dürbün • <strong>R</strong> Şarjör • <strong>Z</strong> Yatma • <strong>F</strong> Araç/Ganimet • <strong>C</strong> FPS/TPS
+          <strong>WASD</strong> Hareket • <strong>Sol Tık</strong> Ateş • <strong>Sağ Tık</strong> Dürbün • <strong>G</strong> Bomba • <strong>I</strong> Çanta • <strong>F</strong> Araç/Ganimet • <strong>C</strong> FPS/TPS
         </p>
       </div>
     `;
 
     root.appendChild(this.container);
-    const startBtn = this.container.querySelector('#btn-start-match') as HTMLButtonElement;
-    const modeSel = this.container.querySelector('#br-mode-select') as HTMLSelectElement;
 
+    this.container.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = (btn as HTMLElement).dataset.tab;
+        this.container.querySelectorAll('.menu-tab').forEach((el) => ((el as HTMLElement).style.display = 'none'));
+        const activeEl = this.container.querySelector(`#tab-${target}`) as HTMLElement;
+        if (activeEl) activeEl.style.display = 'block';
+      });
+    });
+
+    const startBtn = this.container.querySelector('#btn-start-match') as HTMLButtonElement;
     startBtn.addEventListener('click', () => {
+      const mode = (this.container.querySelector('#br-mode-select') as HTMLSelectElement).value;
+      const camoHex = (this.container.querySelector('#camo-select') as HTMLSelectElement).value;
+      const serverUrl = (this.container.querySelector('#ws-url-input') as HTMLInputElement).value.trim();
       this.hide();
-      onStartGame(modeSel.value);
+      onStartGame({ mode, camoHex, serverUrl });
     });
   }
 
