@@ -7,6 +7,7 @@ import { InputManager } from './systems/InputManager';
 import { InventoryModal } from './ui/InventoryModal';
 import { MainMenu } from './ui/MainMenu';
 import { MobileControls } from './ui/MobileControls';
+import { SettingsModal } from './ui/SettingsModal';
 import { TacticalOverlays } from './ui/TacticalOverlays';
 
 async function bootstrap(): Promise<void> {
@@ -20,6 +21,7 @@ async function bootstrap(): Promise<void> {
   const sound = new SoundEngine();
   const inputManager = new InputManager(canvas);
   const overlays = new TacticalOverlays(uiRoot);
+  new SettingsModal(uiRoot);
   let hud: MobileControls | null = null;
   let invModal: InventoryModal | null = null;
 
@@ -33,7 +35,7 @@ async function bootstrap(): Promise<void> {
       overlays.setScopeVisible(telemetry.isAiming && telemetry.dropPhase === 'landed');
       overlays.updateFullMap(telemetry.playerX, telemetry.playerZ, telemetry.zoneRadius);
     },
-    () => overlays.flashHitmarker()
+    (dmg, isHead) => overlays.flashHitmarker(dmg, isHead)
   );
 
   invModal = new InventoryModal(uiRoot, {
