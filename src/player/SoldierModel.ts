@@ -5,8 +5,7 @@ import {
   Scene,
   StandardMaterial,
   TransformNode,
-  UniversalCamera,
-  Vector3
+  UniversalCamera
 } from '@babylonjs/core';
 
 export class SoldierModel {
@@ -38,7 +37,6 @@ export class SoldierModel {
     const skinMat = new StandardMaterial('skinMat', scene);
     skinMat.diffuseColor = new Color3(0.76, 0.58, 0.45);
 
-    // Gövde, Hücum Yeleği ve Sırt Çantası
     const torso = MeshBuilder.CreateBox('torso', { width: 0.48, height: 0.62, depth: 0.28 }, scene);
     torso.parent = this.bodyGroup;
     torso.position.y = 1.15;
@@ -54,7 +52,6 @@ export class SoldierModel {
     pack.position.set(0, 1.2, -0.22);
     pack.material = gearMat;
 
-    // Kafa ve Taktik Kask
     const head = MeshBuilder.CreateSphere('head', { diameter: 0.24 }, scene);
     head.parent = this.bodyGroup;
     head.position.y = 1.62;
@@ -65,15 +62,12 @@ export class SoldierModel {
     helmet.position.y = 1.65;
     helmet.material = gearMat;
 
-    // Eklemli Bacaklar
     this.leftLeg = this.createLimb('leftLeg', -0.14, 0.84, 0.78, camoMat);
     this.rightLeg = this.createLimb('rightLeg', 0.14, 0.84, 0.78, camoMat);
 
-    // Eklemli Kollar
     this.leftArm = this.createLimb('leftArm', -0.31, 1.4, 0.56, camoMat);
     this.rightArm = this.createLimb('rightArm', 0.31, 1.4, 0.56, camoMat);
 
-    // 3D MPT-76 Tüfek Modeli
     this.weaponRoot = new TransformNode('mpt76Root', scene);
     this.weaponRoot.parent = this.rightArm;
     this.weaponRoot.position.set(0, -0.45, 0.28);
@@ -97,7 +91,6 @@ export class SoldierModel {
     mag.parent = this.weaponRoot;
     mag.material = gunMat;
 
-    // Namlu Parlaması (Muzzle Flash)
     this.muzzleFlash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.16 }, scene);
     this.muzzleFlash.parent = this.weaponRoot;
     this.muzzleFlash.position.set(0, 0.02, 0.66);
@@ -134,7 +127,6 @@ export class SoldierModel {
       this.weaponRoot.position.set(0, -0.45, 0.28);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
-      // FPS modunda silahı kameranın sağ alt görüş açısına yerleştir
       this.weaponRoot.parent = camera;
       this.weaponRoot.position.set(0.24, -0.22, 0.55);
       this.weaponRoot.rotation.set(0, 0, 0);
@@ -167,7 +159,6 @@ export class SoldierModel {
       this.rightArm.rotation.x = isAiming ? -1.1 : -0.65;
     }
 
-    // FPS silah geri tepme ve nişan alma (ADS) pozisyonu
     if (this.weaponRoot.parent !== this.rightArm) {
       const targetX = isAiming ? 0.0 : 0.24;
       const targetY = isAiming ? -0.15 : -0.22;
