@@ -18,6 +18,8 @@ export interface EnemyBot {
 export interface HitResult {
   hit: boolean;
   eliminated: boolean;
+  isHeadshot: boolean;
+  finalDamage: number;
   position?: Vector3;
 }
 
@@ -49,22 +51,22 @@ export class EnemySquadSystem {
       body.parent = root;
       body.position.y = 0.72;
       body.material = enemyUniform;
-      body.name = `enemyHit_${idx}`;
+      body.name = `enemyBody_${idx}`;
 
-      const head = MeshBuilder.CreateSphere(`eHead_${idx}`, { diameter: 0.28, segments: 12 }, this.scene);
+      const head = MeshBuilder.CreateSphere(`eHead_${idx}`, { diameter: 0.32, segments: 12 }, this.scene);
       head.parent = root;
       head.position.y = 1.58;
       head.material = gearMat;
-      head.name = `enemyHit_${idx}`;
+      head.name = `enemyHead_${idx}`;
 
       const gun = MeshBuilder.CreateBox(`eGun_${idx}`, { width: 0.06, height: 0.1, depth: 0.65 }, this.scene);
       gun.parent = root;
       gun.position.set(0.25, 1.15, 0.3);
       gun.material = gearMat;
-      gun.name = `enemyHit_${idx}`;
+      gun.name = `enemyBody_${idx}`;
 
       this.bots.push({
-        id: `enemyHit_${idx}`,
+        id: String(idx),
         root,
         hp: 100,
         fireCooldown: 1.5
@@ -72,18 +74,25 @@ export class EnemySquadSystem {
     });
   }
 
-  public damageEnemy(meshName: string, dmg: number): HitResult {
-    const bot = this.bots.find((b) => b.id === meshName && b.hp > 0);
-    if (!bot) return { hit: false, eliminated: false };
+  public damageEnemy(meshName: string, baseDmg: number): HitResult {
+    const isHead = meshName.startsWith('enemyHead_');
+    const isBody = meshName.startsWith('enemyBody_');
+    if (!isHead && !isBody) return { hit: false, eliminated: false, isHeadshot: false, finalDamage: 0 };
 
+    const botId = meshName.replace('enemyHead_', '').replace('enemyBody_', '');
+    const bot = this.bots.find((b) => b.id === botId && b.hp > 0);
+    if (!bot) return { hit: false, eliminated: false, isHeadshot: false, finalDamage: 0 };
+
+    const finalDmg = Math.round(isHead ? baseDmg * 2.5 : baseDmg);
     const pos = bot.root.position.clone();
-    bot.hp -= dmg;
+    bot.hp -= finalDmg;
+
     if (bot.hp <= 0) {
       bot.root.dispose();
-      this.bots = this.bots.filter((b) => b.id !== meshName);
-      return { hit: true, eliminated: true, position: pos };
+      this.bots = this.bots.filter((b) => b.id !== botId);
+      return { hit: true, eliminated: true, isHeadshot: isHead, finalDamage: finalDmg, position: pos };
     }
-    return { hit: true, eliminated: false, position: pos };
+    return { hit: true, eliminated: false, isHeadshot: isHead, finalDamage: finalDmg, position: pos };
   }
 
   public update(dt: number, playerPos: Vector3, onPlayerHit: (dmg: number) => void): void {
