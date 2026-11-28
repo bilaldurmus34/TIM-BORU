@@ -135,9 +135,19 @@ export class MarmaraWorld {
       t2.position.set(-1642, 22, bz);
       t2.material = towerMat;
 
-      const cable1 = MeshBuilder.CreateLines(`cab1_${idx}`, {
-        points: [new Vector3(-1722, 14, bz - 6), new Vector3(-1692, 44, bz - 6), new Vector3(-1667, 17, bz - 6), new Vector3(-1642, 44, bz - 6), new Vector3(-1612, 14, bz - 6)]
-      }, this.scene);
+      const cable1 = MeshBuilder.CreateLines(
+        `cab1_${idx}`,
+        {
+          points: [
+            new Vector3(-1722, 14, bz - 6),
+            new Vector3(-1692, 44, bz - 6),
+            new Vector3(-1667, 17, bz - 6),
+            new Vector3(-1642, 44, bz - 6),
+            new Vector3(-1612, 14, bz - 6)
+          ]
+        },
+        this.scene
+      );
       cable1.color = new Color3(0.8, 0.82, 0.85);
     });
 
@@ -146,17 +156,23 @@ export class MarmaraWorld {
       const b = MARMARA_REGIONS.at(i + 1)!;
       if (Math.abs(a.x - b.x) > 700 || (a.x < -1650 && b.x > -1650)) continue;
 
-      const dist = Math.hypot(b.x - a.x, b.z - a.z);
-      const midX = (a.x + b.x) / 2;
-      const midZ = (a.z + b.z) / 2;
-      const midY = this.getHeightAt(midX, midZ);
-      if (midY < 0.2) continue;
+      const steps = 8;
+      const segLen = Math.hypot(b.x - a.x, b.z - a.z) / steps;
+      const rotY = -Math.atan2(b.z - a.z, b.x - a.x);
 
-      const road = MeshBuilder.CreateBox(`hw_${i}`, { width: dist, height: 0.25, depth: 8.5 }, this.scene);
-      road.position.set(midX, midY + 0.15, midZ);
-      road.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
-      road.material = roadMat;
-      road.isPickable = false;
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps;
+        const sx = a.x + (b.x - a.x) * t;
+        const sz = a.z + (b.z - a.z) * t;
+        const sy = this.getHeightAt(sx, sz);
+        if (sy < 0.2) continue;
+
+        const road = MeshBuilder.CreateBox(`hw_${i}_${s}`, { width: segLen + 1, height: 0.25, depth: 8.5 }, this.scene);
+        road.position.set(sx, sy + 0.12, sz);
+        road.rotation.y = rotY;
+        road.material = roadMat;
+        road.isPickable = false;
+      }
     }
   }
 
@@ -277,21 +293,17 @@ export class MarmaraWorld {
         const h = reg.city === 'İstanbul' ? 11 : 6.2;
         const mat = reg.isMilitary ? milMat : cityMat;
 
-        // İçi gezilebilir 4 duvarlı + açık kapılı bina
         this.addWall(`bld_${rIdx}_${i}_N`, bx, by + h / 2, bz + w / 2, w, h, 0.5, mat);
         this.addWall(`bld_${rIdx}_${i}_W`, bx - w / 2, by + h / 2, bz, 0.5, h, w, mat);
         this.addWall(`bld_${rIdx}_${i}_E`, bx + w / 2, by + h / 2, bz, 0.5, h, w, mat);
-        // Ön cephe: 2.8m genişliğinde açık kapı boşluğu bırak
         this.addWall(`bld_${rIdx}_${i}_SL`, bx - 3.7, by + h / 2, bz - w / 2, 4.6, h, 0.5, mat);
         this.addWall(`bld_${rIdx}_${i}_SR`, bx + 3.7, by + h / 2, bz - w / 2, 4.6, h, 0.5, mat);
 
-        // Tavan / Çatı
         const roof = MeshBuilder.CreateBox(`rf_${rIdx}_${i}`, { width: w + 0.6, height: 0.5, depth: w + 0.6 }, this.scene);
         roof.position.set(bx, by + h + 0.25, bz);
         roof.material = reg.isMilitary ? milMat : roofMat;
         roof.isPickable = false;
 
-        // Bina içi ganimet kutusu
         if (i % 2 === 0) {
           const box = MeshBuilder.CreateBox(`loot_${rIdx}_${i}`, { width: 0.9, height: 0.55, depth: 0.7 }, this.scene);
           box.position.set(bx, by + 0.3, bz + 1.5);
@@ -309,7 +321,6 @@ export class MarmaraWorld {
       }
     });
 
-    // Kayalar ve Ağaçlar
     const baseRock = MeshBuilder.CreateSphere('bRock', { diameter: 2.6, segments: 6 }, this.scene);
     const rockMat = new PBRMaterial('rockPBR', this.scene);
     rockMat.albedoColor = new Color3(0.42, 0.41, 0.39);
