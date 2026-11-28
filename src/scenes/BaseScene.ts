@@ -2,6 +2,7 @@ import { Color4, Engine, Scene, TransformNode, Vector3, WebGPUEngine } from '@ba
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
+import { SettingsStore } from '../core/SettingsStore';
 import { SoldierModel } from '../player/SoldierModel';
 import { CameraRig } from '../systems/CameraRig';
 import { CombatAndVehicles } from '../systems/CombatAndVehicles';
@@ -10,6 +11,7 @@ import { DropPhase, DropSystem } from '../systems/DropSystem';
 import { EnemySquadSystem } from '../systems/EnemySquadSystem';
 import { InputManager } from '../systems/InputManager';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
+import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 
 export interface HudTelemetry {
@@ -28,6 +30,8 @@ export interface HudTelemetry {
   playerYaw: number;
   dropPhase: DropPhase;
   isAiming: boolean;
+  fireModeText: string;
+  scopeText: string;
 }
 
 export class BaseScene {
@@ -35,6 +39,7 @@ export class BaseScene {
   private readonly atmosphere: RealisticAtmosphere;
   private readonly world: MarmaraWorld;
   public readonly combat: CombatAndVehicles;
+  public readonly attachments: WeaponAttachments;
   private readonly tactical: TacticalMechanics;
   private readonly feedback: CombatFeedback;
   private readonly enemies: EnemySquadSystem;
@@ -46,11 +51,13 @@ export class BaseScene {
   private readonly input: InputManager;
 
   private stance: 'stand' | 'crouch' | 'prone' = 'stand';
+  private leanDir = 0;
+  private singleShotLock = false;
   private verticalVelocity = 0;
   private isGrounded = false;
   private onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void;
   private onHudUpdate?: (data: HudTelemetry) => void;
-  private onHitmarker?: () => void;
+  private onHitmarker?: (dmg: number, isHead: boolean) => void;
 
   constructor(
     engine: Engine | WebGPUEngine,
@@ -58,7 +65,7 @@ export class BaseScene {
     isMobile: boolean,
     onPerspectiveChange?: (m: 'FPS' | 'TPS') => void,
     onHudUpdate?: (d: HudTelemetry) => void,
-    onHitmarker?: () => void
+    onHitmarker?: (dmg: number, isHead: boolean) => void
   ) {
     this.input = input;
     this.onPerspectiveChange = onPerspectiveChange;
@@ -73,6 +80,7 @@ export class BaseScene {
 
     this.world = new MarmaraWorld(this.scene);
     this.combat = new CombatAndVehicles(this.scene, this.world);
+    this.attachments = new WeaponAttachments();
     this.tactical = new TacticalMechanics(this.scene, this.world);
     this.feedback = new CombatFeedback(this.scene);
     this.enemies = new EnemySquadSystem(this.scene, this.world);
@@ -92,6 +100,13 @@ export class BaseScene {
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
+      if (e.code === 'KeyV' && this.dropSystem.phase === 'landed') {
+        this.attachments.deploySmokeScreen(this.scene, this.playerRoot.position);
+      }
+      if (e.code === 'KeyB') this.attachments.toggleFireMode();
+      if (e.code === 'KeyT') this.attachments.cycleScope();
+      if (e.code === 'KeyQ') this.leanDir = this.leanDir === -1 ? 0 : -1;
+      if (e.code === 'KeyE') this.leanDir = this.leanDir === 1 ? 0 : 1;
       if (e.code === 'Digit1') this.selectWeaponSlot(0);
       if (e.code === 'Digit2') this.selectWeaponSlot(1);
       if (e.code === 'Digit3') this.selectWeaponSlot(2);
@@ -105,7 +120,7 @@ export class BaseScene {
 
   public selectWeaponSlot(idx: number): void {
     this.combat.weaponIndex = idx;
-    this.combat.ammoInMag = this.combat.getCurrentWeapon().magSize;
+    this.combat.ammoInMag = this.combat.getCurrentWeapon().magSize + this.attachments.getBonusMagSize();
   }
 
   private checkWallCollision(pos: Vector3): boolean {
@@ -129,7 +144,15 @@ export class BaseScene {
       this.onPerspectiveChange?.(mode);
     }
 
-    this.cameraRig.update(state.lookDeltaX, state.lookDeltaY, dt, state.aimHeld);
+    this.cameraRig.update(
+      state.lookDeltaX,
+      state.lookDeltaY,
+      dt,
+      state.aimHeld,
+      this.attachments.getScopeFov(),
+      this.attachments.scope,
+      this.leanDir
+    );
     this.dropSystem.updatePlane(dt, this.playerRoot);
     this.tactical.update(dt, this.playerRoot.position, (dmg) => {
       this.combat.health = Math.max(0, this.combat.health - dmg);
@@ -173,14 +196,19 @@ export class BaseScene {
       if (state.pronePressed) this.stance = this.stance === 'prone' ? 'stand' : 'prone';
       this.cameraRig.setEyeHeight(GameConfig.PLAYER.eyeHeight * scaleY);
 
-      if (state.fireHeld && !this.combat.mountedVehicle) {
+      if (!state.fireHeld) this.singleShotLock = false;
+      const canFire = state.fireHeld && !this.combat.mountedVehicle && (this.attachments.fireMode === 'OTOMATİK' || !this.singleShotLock);
+
+      if (canFire) {
+        this.singleShotLock = true;
+        const recMult = this.attachments.getRecoilMultiplier();
         const fired = this.combat.tryFire(
           this.cameraRig.getCamera(),
-          (p, y) => this.cameraRig.addRecoil(p, y),
+          (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult),
           (hitName, dmg) => {
             const res = this.enemies.damageEnemy(hitName, dmg);
             if (res.hit && res.position) {
-              this.onHitmarker?.();
+              this.onHitmarker?.(res.finalDamage, res.isHeadshot);
               this.feedback.spawnHitSpark(res.position);
               if (res.eliminated) {
                 this.combat.kills++;
@@ -216,7 +244,7 @@ export class BaseScene {
         }
       } else if (crateIdx >= 0) {
         promptText = '[F] Rakip Ganimet Sandığını Al (+45 Mermi / +40 Can)';
-        if (state.interactPressed) {
+        if (state.interactPressed || SettingsStore.data.autoLoot) {
           const c = this.feedback.collectCrate(crateIdx);
           if (c) {
             this.combat.health = Math.min(100, this.combat.health + c.heal);
@@ -232,7 +260,7 @@ export class BaseScene {
       } else if (lootIdx >= 0) {
         const item = this.world.lootDrops[lootIdx];
         promptText = `[F] Al: ${item.label}`;
-        if (state.interactPressed) {
+        if (state.interactPressed || SettingsStore.data.autoLoot) {
           if (item.type === 'armor') this.combat.armor = Math.min(100, this.combat.armor + item.amount);
           else this.combat.health = Math.min(100, this.combat.health + item.amount);
           this.combat.reserveAmmo += 30;
@@ -287,7 +315,7 @@ export class BaseScene {
       regionLabel: `${reg.city} • ${reg.district} | Leş: ${this.combat.kills}`,
       health: Math.round(this.combat.health),
       armor: Math.round(this.combat.armor),
-      weaponName: w.name,
+      weaponName: `${w.name} [${this.attachments.scope}]`,
       ammoText: this.combat.isReloading ? 'Dolduruluyor...' : `${this.combat.ammoInMag} / ${this.combat.reserveAmmo}`,
       alive: aliveNow,
       kills: this.combat.kills,
@@ -298,7 +326,9 @@ export class BaseScene {
       playerZ: this.playerRoot.position.z,
       playerYaw: this.cameraRig.getYaw(),
       dropPhase: this.dropSystem.phase,
-      isAiming: state.aimHeld
+      isAiming: state.aimHeld,
+      fireModeText: this.attachments.fireMode,
+      scopeText: this.attachments.scope
     });
   }
 
