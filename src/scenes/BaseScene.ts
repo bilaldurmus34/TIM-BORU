@@ -15,9 +15,11 @@ import {
 import { GameConfig } from '../core/GameConfig';
 import { CameraRig } from '../systems/CameraRig';
 import { InputManager } from '../systems/InputManager';
+import { MarmaraWorld } from '../world/MarmaraWorld';
 
 export class BaseScene {
   private readonly scene: Scene;
+  private readonly world: MarmaraWorld;
   private readonly playerRoot: TransformNode;
   private readonly playerVisual: Mesh;
   private readonly cameraRig: CameraRig;
@@ -26,26 +28,31 @@ export class BaseScene {
   private verticalVelocity = 0;
   private isGrounded = true;
   private onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void;
+  private onRegionChange?: (label: string) => void;
 
   constructor(
     engine: Engine | WebGPUEngine,
     input: InputManager,
-    onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void
+    onPerspectiveChange?: (mode: 'FPS' | 'TPS') => void,
+    onRegionChange?: (label: string) => void
   ) {
     this.input = input;
     this.onPerspectiveChange = onPerspectiveChange;
+    this.onRegionChange = onRegionChange;
+
     this.scene = new Scene(engine);
     this.scene.clearColor = new Color4(0.53, 0.72, 0.88, 1.0);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
-    this.scene.fogDensity = 0.0012;
+    this.scene.fogDensity = 0.0009;
     this.scene.fogColor = new Color3(0.65, 0.78, 0.88);
 
     this.setupLighting();
-    this.setupTestTerrain();
+    this.world = new MarmaraWorld(this.scene);
 
-    // Oyuncu kök düğümü (Sonraki aşamada tam iskeletli karakterle değiştirilecek)
+    // Başlangıç noktası: İstanbul - Kadıköy
     this.playerRoot = new TransformNode('playerRoot', this.scene);
-    this.playerRoot.position = new Vector3(0, 0, 0);
+    const startY = this.world.getHeightAt(-1600, -180);
+    this.playerRoot.position = new Vector3(-1600, startY, -180);
 
     this.playerVisual = MeshBuilder.CreateCapsule(
       'playerPlaceholder',
@@ -60,6 +67,7 @@ export class BaseScene {
     this.playerVisual.material = playerMat;
 
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
+    this.world.updateChunks(this.playerRoot.position);
   }
 
   private setupLighting(): void {
@@ -71,32 +79,20 @@ export class BaseScene {
     sunLight.intensity = 1.25;
   }
 
-  private setupTestTerrain(): void {
-    // Temel eğitim / test alanı zemini (2. aşamada gerçek coğrafi chunk sistemi bağlanacak)
-    const ground = MeshBuilder.CreateGround(
-      'trainingGround',
-      { width: 400, height: 400, subdivisions: 32 },
-      this.scene
-    );
-    const groundMat = new StandardMaterial('groundMat', this.scene);
-    groundMat.diffuseColor = new Color3(0.28, 0.34, 0.25);
-    groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
-    ground.material = groundMat;
-
-    // Mesafe ve yön referansı için test blokları
-    const refMat = new StandardMaterial('refMat', this.scene);
-    refMat.diffuseColor = new Color3(0.45, 0.46, 0.48);
-
-    for (let i = 1; i <= 8; i++) {
-      const box = MeshBuilder.CreateBox(
-        `refBlock_${i}`,
-        { width: 4, height: 2 + (i % 3) * 1.5, depth: 4 },
-        this.scene
-      );
-      const angle = (i / 8) * Math.PI * 2;
-      box.position = new Vector3(Math.cos(angle) * 28, (2 + (i % 3) * 1.5) / 2, Math.sin(angle) * 28);
-      box.material = refMat;
+  private checkWallCollision(nextPos: Vector3): boolean {
+    const r = 0.45;
+    for (const box of this.world.buildingBounds) {
+      if (
+        nextPos.x + r > box.minimumWorld.x &&
+        nextPos.x - r < box.maximumWorld.x &&
+        nextPos.z + r > box.minimumWorld.z &&
+        nextPos.z - r < box.maximumWorld.z &&
+        nextPos.y < box.maximumWorld.y
+      ) {
+        return true;
+      }
     }
+    return false;
   }
 
   public update(dt: number): void {
@@ -104,14 +100,12 @@ export class BaseScene {
 
     if (state.cameraTogglePressed) {
       const mode = this.cameraRig.togglePerspective();
-      // FPS modunda karakter gövdesinin kamerayı kapatmasını önle
       this.playerVisual.isVisible = mode === 'TPS';
       this.onPerspectiveChange?.(mode);
     }
 
     this.cameraRig.update(state.lookDeltaX, state.lookDeltaY, dt);
 
-    // Yatay hareket yönünü kamera açısına göre hesapla
     const yaw = this.cameraRig.getYaw();
     const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -123,9 +117,14 @@ export class BaseScene {
     }
 
     const speed = state.sprint ? GameConfig.PLAYER.sprintSpeed : GameConfig.PLAYER.walkSpeed;
-    this.playerRoot.position.addInPlace(moveDir.scale(speed * dt));
+    const step = moveDir.scale(speed * dt);
+    const candidatePos = this.playerRoot.position.add(step);
 
-    // Zıplama ve yerçekimi
+    if (!this.checkWallCollision(candidatePos)) {
+      this.playerRoot.position.x = candidatePos.x;
+      this.playerRoot.position.z = candidatePos.z;
+    }
+
     if (state.jumpPressed && this.isGrounded) {
       this.verticalVelocity = GameConfig.PLAYER.jumpForce;
       this.isGrounded = false;
@@ -134,11 +133,16 @@ export class BaseScene {
     this.verticalVelocity += GameConfig.PLAYER.gravity * dt;
     this.playerRoot.position.y += this.verticalVelocity * dt;
 
-    if (this.playerRoot.position.y <= 0) {
-      this.playerRoot.position.y = 0;
+    const groundY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
+    if (this.playerRoot.position.y <= groundY) {
+      this.playerRoot.position.y = groundY;
       this.verticalVelocity = 0;
       this.isGrounded = true;
     }
+
+    this.world.updateChunks(this.playerRoot.position);
+    const region = this.world.getNearestRegion(this.playerRoot.position);
+    this.onRegionChange?.(`${region.city} - ${region.district}`);
   }
 
   public getScene(): Scene {
