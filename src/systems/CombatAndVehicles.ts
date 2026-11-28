@@ -35,7 +35,7 @@ export class CombatAndVehicles {
   public health = 100;
   public armor = 50;
   public kills = 0;
-  public alivePlayers = 32;
+  public alivePlayers = 18;
   public zoneRadius = 2200;
   public matchSeconds = 0;
 
@@ -47,7 +47,7 @@ export class CombatAndVehicles {
   }
 
   public getCurrentWeapon(): WeaponDef {
-    return ARSENAL[this.weaponIndex];
+    return ARSENAL.at(this.weaponIndex)!;
   }
 
   public switchWeapon(): void {
@@ -56,7 +56,11 @@ export class CombatAndVehicles {
     this.ammoInMag = this.getCurrentWeapon().magSize;
   }
 
-  public tryFire(camera: UniversalCamera, onRecoil: (p: number, y: number) => void): boolean {
+  public tryFire(
+    camera: UniversalCamera,
+    onRecoil: (p: number, y: number) => void,
+    onHitMesh?: (meshName: string, damage: number) => void
+  ): boolean {
     const now = performance.now();
     const w = this.getCurrentWeapon();
     if (this.isReloading || this.ammoInMag <= 0 || now - this.lastFireTime < w.fireRateMs) return false;
@@ -71,7 +75,10 @@ export class CombatAndVehicles {
     const hit = this.scene.pickWithRay(ray, (m) => m.isPickable);
     const endPoint = hit?.pickedPoint ?? origin.add(dir.scale(120));
 
-    // Görsel mermi izi
+    if (hit?.pickedMesh && onHitMesh) {
+      onHitMesh(hit.pickedMesh.name, w.damage);
+    }
+
     const tracer = MeshBuilder.CreateLines('tracer', { points: [origin.add(new Vector3(0, -0.15, 0)), endPoint] }, this.scene);
     tracer.color = new Color3(1, 0.85, 0.25);
     setTimeout(() => tracer.dispose(), 45);
@@ -112,7 +119,6 @@ export class CombatAndVehicles {
     this.matchSeconds += dt;
     if (this.zoneRadius > 140) this.zoneRadius -= dt * 3.5;
 
-    // Güvenli bölge dışı mavi alan hasarı
     const distFromCenter = Math.hypot(playerPos.x + 200, playerPos.z);
     if (distFromCenter > this.zoneRadius) {
       this.health = Math.max(0, this.health - dt * 4);
