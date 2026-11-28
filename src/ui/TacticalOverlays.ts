@@ -52,10 +52,13 @@ export class TacticalOverlays {
     this.scopeOverlay.style.display = visible ? 'flex' : 'none';
   }
 
-  public flashHitmarker(): void {
+  public flashHitmarker(dmg = 34, isHead = false): void {
+    this.hitmarker.style.color = isHead ? '#facc15' : '#ef4444';
+    this.hitmarker.textContent = isHead ? `✕ -${dmg} KAFA!` : `✕ -${dmg}`;
     this.hitmarker.style.display = 'block';
-    setTimeout(() => (this.hitmarker.style.display = 'none'), 160);
+    setTimeout(() => (this.hitmarker.style.display = 'none'), 240);
   }
+
 
   public toggleMap(): void {
     this.isMapOpen = !this.isMapOpen;
