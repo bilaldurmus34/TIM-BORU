@@ -48,16 +48,11 @@ export class SoldierModel {
     gunMat.roughness = 0.28;
     gunMat.metallic = 0.9;
 
-    // Anında Görünen Yedek Komando Gövdesi (.glb inene kadar boşluk olmaz)
-    const torso = MeshBuilder.CreateCylinder('fbTorso', { diameterTop: 0.45, diameterBottom: 0.36, height: 0.95, tessellation: 14 }, scene);
+    // Geçici yedek gövde (.glb 1 saniyede inene kadar)
+    const torso = MeshBuilder.CreateCapsule('fbTorso', { height: 1.65, radius: 0.24 }, scene);
     torso.parent = this.fallbackBody;
-    torso.position.y = 1.05;
+    torso.position.y = 0.85;
     torso.material = camoMat;
-
-    const head = MeshBuilder.CreateSphere('fbHead', { diameter: 0.28, segments: 14 }, scene);
-    head.parent = this.fallbackBody;
-    head.position.y = 1.66;
-    head.material = armorMat;
 
     // MPT-76 Tüfek
     this.weaponRoot = new TransformNode('mpt76Root', scene);
@@ -97,12 +92,20 @@ export class SoldierModel {
 
   private async loadRiggedModel(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
-      const res = await SceneLoader.ImportMeshAsync('', RIGGED_CHAR_BASE, 'CesiumMan.glb', this.scene);
+      const res = await SceneLoader.ImportMeshAsync(
+        '',
+        RIGGED_CHAR_BASE,
+        'CesiumMan.glb',
+        this.scene,
+        undefined,
+        '.glb'
+      );
       const glbRoot = res.meshes.at(0);
       if (!glbRoot) return;
 
-      // Gerçek iskeletli 3D karakter indi -> yedek gövdeyi gizle
-      this.fallbackBody.getChildMeshes().forEach((m) => (m.isVisible = false));
+      // Gerçek insan modeli indi -> yedek gövdeyi tamamen yok et
+      this.fallbackBody.dispose();
+
       glbRoot.parent = this.root;
       glbRoot.scaling = new Vector3(1.12, 1.12, 1.12);
       glbRoot.rotationQuaternion = null;
@@ -113,8 +116,8 @@ export class SoldierModel {
       this.hasRigged = true;
       this.riggedMeshes.forEach((m) => (m.isPickable = false));
       onLoaded?.(this.riggedMeshes);
-    } catch {
-      // Ağ hatası olursa yedek gövde görünmeye devam eder
+    } catch (err) {
+      console.error('3D insan modeli yükleme hatası:', err);
     }
   }
 
@@ -122,7 +125,7 @@ export class SoldierModel {
     const isTps = mode === 'TPS';
     if (this.hasRigged) {
       this.riggedMeshes.forEach((m) => (m.isVisible = isTps));
-    } else {
+    } else if (!this.fallbackBody.isDisposed()) {
       this.fallbackBody.getChildMeshes().forEach((m) => (m.isVisible = isTps));
     }
 
