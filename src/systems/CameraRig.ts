@@ -1,14 +1,15 @@
-import { Scene, TransformNode, UniversalCamera, Vector3 } from '@babylonjs/core';
+import { Ray, Scene, TransformNode, UniversalCamera, Vector3 } from '@babylonjs/core';
 import { CameraPerspective, GameConfig } from '../core/GameConfig';
 
 export class CameraRig {
   private readonly camera: UniversalCamera;
   private readonly yawNode: TransformNode;
   private readonly pitchNode: TransformNode;
+  private readonly scene: Scene;
   private perspective: CameraPerspective = 'TPS';
 
   private yaw = 0;
-  private pitch = 0.15;
+  private pitch = 0.12;
   private currentDistance = 3.8;
   private targetDistance = 3.8;
 
@@ -17,6 +18,7 @@ export class CameraRig {
   private readonly sensitivity = 0.0024;
 
   constructor(scene: Scene, anchor: TransformNode) {
+    this.scene = scene;
     this.yawNode = new TransformNode('cameraYawNode', scene);
     this.yawNode.parent = anchor;
     this.yawNode.position = new Vector3(0, GameConfig.PLAYER.eyeHeight, 0);
@@ -32,7 +34,10 @@ export class CameraRig {
     this.camera.inputs.clear();
 
     scene.activeCamera = this.camera;
-    this.applyPerspectiveImmediate();
+  }
+
+  public getCamera(): UniversalCamera {
+    return this.camera;
   }
 
   public togglePerspective(): CameraPerspective {
@@ -49,32 +54,45 @@ export class CameraRig {
     return this.yaw;
   }
 
-  private applyPerspectiveImmediate(): void {
-    this.currentDistance = this.targetDistance;
-    this.updateCameraOffset();
+  public addRecoil(pitchKick: number, yawKick: number): void {
+    this.pitch -= pitchKick;
+    this.yaw += yawKick;
   }
 
-  private updateCameraOffset(): void {
-    const ratio = this.currentDistance / this.tpsDistance;
-    const xOffset = this.tpsShoulderOffset * ratio;
-    const zOffset = -this.currentDistance;
-    this.camera.position.set(xOffset, 0, zOffset);
+  public setEyeHeight(height: number): void {
+    this.yawNode.position.y = height;
   }
 
-  public update(lookDeltaX: number, lookDeltaY: number, dt: number): void {
+  public update(lookDeltaX: number, lookDeltaY: number, dt: number, isAiming = false): void {
     this.yaw += lookDeltaX * this.sensitivity;
     this.pitch += lookDeltaY * this.sensitivity;
 
-    // Bakış açısı dikey sınırları (-80° ile +80°)
     const maxPitch = Math.PI * 0.44;
     this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
 
     this.yawNode.rotation.y = this.yaw;
     this.pitchNode.rotation.x = this.pitch;
 
-    // FPS <-> TPS yumuşak geçiş
+    // Nişan alma (ADS) FOV geçişi
+    const targetFov = isAiming ? 0.62 : 1.05;
+    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12);
+
+    // Duvar çarpışma koruması (TPS modunda kamera duvarın içine girmez)
+    let safeDist = this.targetDistance;
+    if (this.perspective === 'TPS') {
+      const origin = this.yawNode.getAbsolutePosition();
+      const backDir = this.camera.getDirection(Vector3.Backward());
+      const ray = new Ray(origin, backDir, this.tpsDistance);
+      const hit = this.scene.pickWithRay(ray, (m) => m.isPickable && m.name.startsWith('bld_'));
+      if (hit?.hit && hit.distance < safeDist) {
+        safeDist = Math.max(0.6, hit.distance - 0.3);
+      }
+    }
+
     const lerpSpeed = Math.min(1, dt * 14);
-    this.currentDistance += (this.targetDistance - this.currentDistance) * lerpSpeed;
-    this.updateCameraOffset();
+    this.currentDistance += (safeDist - this.currentDistance) * lerpSpeed;
+
+    const ratio = this.currentDistance / this.tpsDistance;
+    this.camera.position.set(this.tpsShoulderOffset * ratio, 0, -this.currentDistance);
   }
 }
