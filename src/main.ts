@@ -15,17 +15,19 @@ async function bootstrap(): Promise<void> {
   const engine = await engineManager.initialize();
 
   const inputManager = new InputManager(canvas);
-  let hud: MobileControls | null = null;
+  const hud = new MobileControls(uiRoot, platform, inputManager);
 
-  const baseScene = new BaseScene(engine, inputManager, (mode) => {
-    hud?.setCameraLabel(mode);
-  });
+  const baseScene = new BaseScene(
+    engine,
+    inputManager,
+    platform === 'mobile',
+    (mode) => hud.setCameraLabel(mode),
+    (telemetry) => hud.updateTelemetry(telemetry)
+  );
 
-  hud = new MobileControls(uiRoot, platform, inputManager);
-
-  new MainMenu(uiRoot, platform, engineManager.getBackend(), () => {
+  new MainMenu(uiRoot, platform, engineManager.getBackend(), (_mode) => {
     inputManager.setEnabled(true);
-    hud?.show();
+    hud.show();
   });
 
   engine.runRenderLoop(() => {
