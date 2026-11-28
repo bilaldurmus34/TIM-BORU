@@ -1,12 +1,4 @@
-import {
-  Color3,
-  Mesh,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  TransformNode,
-  Vector3
-} from '@babylonjs/core';
+import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode } from '@babylonjs/core';
 
 export type DropPhase = 'plane' | 'parachute' | 'landed';
 
@@ -16,29 +8,27 @@ export class DropSystem {
   private readonly chuteRoot: TransformNode;
   private planeProgress = 0;
 
-  constructor(private readonly scene: Scene, playerRoot: TransformNode) {
-    // Nakliye Uçağı Modeli
-    this.planeMesh = MeshBuilder.CreateBox('transportPlane', { width: 6, height: 3.5, depth: 22 }, scene);
-    const wings = MeshBuilder.CreateBox('planeWings', { width: 28, height: 0.5, depth: 4 }, scene);
+  constructor(scene: Scene, playerRoot: TransformNode) {
+    this.planeMesh = MeshBuilder.CreateBox('plane', { width: 6, height: 3.5, depth: 22 }, scene);
+    const wings = MeshBuilder.CreateBox('wings', { width: 28, height: 0.5, depth: 4 }, scene);
     wings.parent = this.planeMesh;
 
-    const planeMat = new StandardMaterial('planeMat', scene);
-    planeMat.diffuseColor = new Color3(0.22, 0.26, 0.24);
-    this.planeMesh.material = planeMat;
-    wings.material = planeMat;
+    const pMat = new StandardMaterial('planeMat', scene);
+    pMat.diffuseColor = new Color3(0.22, 0.26, 0.24);
+    this.planeMesh.material = pMat;
+    wings.material = pMat;
     this.planeMesh.isPickable = false;
     wings.isPickable = false;
 
-    // Paraşüt Kubbesi
-    this.chuteRoot = new TransformNode('parachuteRoot', scene);
+    this.chuteRoot = new TransformNode('chuteRoot', scene);
     this.chuteRoot.parent = playerRoot;
     this.chuteRoot.position.y = 2.6;
 
-    const canopy = MeshBuilder.CreateSphere('chuteCanopy', { diameter: 4.5, slice: 0.5 }, scene);
+    const canopy = MeshBuilder.CreateSphere('canopy', { diameter: 4.5, slice: 0.5 }, scene);
     canopy.parent = this.chuteRoot;
-    const chuteMat = new StandardMaterial('chuteMat', scene);
-    chuteMat.diffuseColor = new Color3(0.85, 0.32, 0.18);
-    canopy.material = chuteMat;
+    const cMat = new StandardMaterial('chuteMat', scene);
+    cMat.diffuseColor = new Color3(0.85, 0.32, 0.18);
+    canopy.material = cMat;
     canopy.isPickable = false;
 
     this.chuteRoot.setEnabled(false);
@@ -52,7 +42,6 @@ export class DropSystem {
   }
 
   public updatePlane(dt: number, playerRoot: TransformNode): void {
-    // İstanbul (-1850) -> Akçakoca (+1500) rotası
     this.planeProgress = Math.min(1, this.planeProgress + dt * 0.018);
     const px = -1850 + this.planeProgress * 3350;
     const pz = -150 + Math.sin(this.planeProgress * Math.PI) * 180;
