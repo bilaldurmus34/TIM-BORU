@@ -6,6 +6,7 @@ import { SoldierModel } from '../player/SoldierModel';
 import { CameraRig } from '../systems/CameraRig';
 import { CombatAndVehicles } from '../systems/CombatAndVehicles';
 import { DropPhase, DropSystem } from '../systems/DropSystem';
+import { EnemySquadSystem } from '../systems/EnemySquadSystem';
 import { InputManager } from '../systems/InputManager';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { MarmaraWorld } from '../world/MarmaraWorld';
@@ -17,6 +18,7 @@ export interface HudTelemetry {
   weaponName: string;
   ammoText: string;
   alive: number;
+  kills: number;
   zoneRadius: number;
   vehicleLabel: string;
   promptText: string;
@@ -32,6 +34,7 @@ export class BaseScene {
   private readonly world: MarmaraWorld;
   public readonly combat: CombatAndVehicles;
   private readonly tactical: TacticalMechanics;
+  private readonly enemies: EnemySquadSystem;
   private readonly perf: PerformanceManager;
   private readonly playerRoot: TransformNode;
   private readonly soldier: SoldierModel;
@@ -65,11 +68,14 @@ export class BaseScene {
     this.world = new MarmaraWorld(this.scene);
     this.combat = new CombatAndVehicles(this.scene, this.world);
     this.tactical = new TacticalMechanics(this.scene, this.world);
+    this.enemies = new EnemySquadSystem(this.scene, this.world);
+
     this.playerRoot = new TransformNode('playerRoot', this.scene);
     this.playerRoot.position = new Vector3(-1850, 256, -150);
 
-    this.soldier = new SoldierModel(this.scene, this.playerRoot);
-    this.soldier.root.getChildMeshes().forEach((m) => this.atmosphere.addShadowCaster(m));
+    this.soldier = new SoldierModel(this.scene, this.playerRoot, (meshes) => {
+      meshes.forEach((m) => this.atmosphere.addShadowCaster(m));
+    });
 
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
     this.dropSystem = new DropSystem(this.scene, this.playerRoot);
@@ -147,15 +153,35 @@ export class BaseScene {
       if (this.playerRoot.position.y <= gY) {
         this.playerRoot.position.y = gY;
         this.isGrounded = true;
+        this.verticalVelocity = 0;
         this.dropSystem.onLanded();
       }
     } else {
+      // Canlı düşman yapay zekâsı güncellemesi
+      this.enemies.update(dt, this.playerRoot.position, (dmg) => {
+        if (this.combat.armor > 0) {
+          this.combat.armor = Math.max(0, this.combat.armor - dmg);
+        } else {
+          this.combat.health = Math.max(0, this.combat.health - dmg);
+        }
+      });
+
       if (state.crouchPressed) this.stance = this.stance === 'crouch' ? 'stand' : 'crouch';
       if (state.pronePressed) this.stance = this.stance === 'prone' ? 'stand' : 'prone';
       this.cameraRig.setEyeHeight(GameConfig.PLAYER.eyeHeight * scaleY);
 
       if (state.fireHeld && !this.combat.mountedVehicle) {
-        if (this.combat.tryFire(this.cameraRig.getCamera(), (p, y) => this.cameraRig.addRecoil(p, y))) this.soldier.triggerFireEffect();
+        const fired = this.combat.tryFire(
+          this.cameraRig.getCamera(),
+          (p, y) => this.cameraRig.addRecoil(p, y),
+          (hitName, dmg) => {
+            if (this.enemies.damageEnemy(hitName, dmg)) {
+              this.combat.kills++;
+              this.combat.alivePlayers = Math.max(1, this.combat.alivePlayers - 1);
+            }
+          }
+        );
+        if (fired) this.soldier.triggerFireEffect();
       }
       if (state.reloadPressed) this.combat.reload();
 
@@ -215,14 +241,22 @@ export class BaseScene {
             this.playerRoot.position.z = next.z;
           }
         }
-        if (state.jumpPressed && this.isGrounded && this.stance === 'stand') {
-          this.verticalVelocity = GameConfig.PLAYER.jumpForce;
+
+        // Kesin çalışan zıplama ve yerçekimi fiziği
+        const gY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
+        if (this.playerRoot.position.y <= gY + 0.08 && this.verticalVelocity <= 0) {
+          this.isGrounded = true;
+        }
+        if (state.jumpPressed && this.isGrounded) {
+          this.stance = 'stand';
+          this.verticalVelocity = 8.4;
           this.isGrounded = false;
         }
-        this.verticalVelocity += GameConfig.PLAYER.gravity * dt;
+
+        this.verticalVelocity -= 21.0 * dt;
         this.playerRoot.position.y += this.verticalVelocity * dt;
-        const gY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
-        if (this.playerRoot.position.y <= gY) {
+
+        if (this.playerRoot.position.y <= gY && this.verticalVelocity <= 0) {
           this.playerRoot.position.y = gY;
           this.verticalVelocity = 0;
           this.isGrounded = true;
@@ -236,12 +270,13 @@ export class BaseScene {
     const w = this.combat.getCurrentWeapon();
 
     this.onHudUpdate?.({
-      regionLabel: `${reg.city} • ${reg.district}`,
+      regionLabel: `${reg.city} • ${reg.district} | Leş: ${this.combat.kills}`,
       health: Math.round(this.combat.health),
       armor: Math.round(this.combat.armor),
       weaponName: w.name,
       ammoText: this.combat.isReloading ? 'Dolduruluyor...' : `${this.combat.ammoInMag} / ${this.combat.reserveAmmo}`,
       alive: this.combat.alivePlayers,
+      kills: this.combat.kills,
       zoneRadius: Math.round(this.combat.zoneRadius),
       vehicleLabel: this.combat.mountedVehicle ? `${this.combat.mountedVehicle.name} (%${Math.round(this.combat.mountedVehicle.fuel)})` : '',
       promptText,
