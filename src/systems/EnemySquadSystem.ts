@@ -1,13 +1,11 @@
 import {
-  AbstractMesh,
   Color3,
   MeshBuilder,
+  PBRMaterial,
   Scene,
-  SceneLoader,
   TransformNode,
   Vector3
 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
 import { MARMARA_REGIONS, MarmaraWorld } from '../world/MarmaraWorld';
 
 export interface EnemyBot {
@@ -15,7 +13,6 @@ export interface EnemyBot {
   root: TransformNode;
   hp: number;
   fireCooldown: number;
-  patrolAngle: number;
 }
 
 export class EnemySquadSystem {
@@ -25,54 +22,48 @@ export class EnemySquadSystem {
     this.spawnEnemies();
   }
 
-  private async spawnEnemies(): Promise<void> {
-    try {
-      const res = await SceneLoader.ImportMeshAsync(
-        '',
-        'https://babylonjs.com',
-        'HVGirl.glb',
-        this.scene
-      );
-      const template = res.meshes.at(0);
-      if (!template) return;
-      template.setEnabled(false);
+  private spawnEnemies(): void {
+    const enemyUniform = new PBRMaterial('enemyUniPBR', this.scene);
+    enemyUniform.albedoColor = new Color3(0.42, 0.16, 0.16);
+    enemyUniform.roughness = 0.8;
 
-      MARMARA_REGIONS.forEach((reg, idx) => {
-        const ex = reg.x + 14;
-        const ez = reg.z - 14;
-        const ey = Math.max(0.2, this.world.getHeightAt(ex, ez));
+    const gearMat = new PBRMaterial('enemyGearPBR', this.scene);
+    gearMat.albedoColor = new Color3(0.12, 0.12, 0.14);
+    gearMat.roughness = 0.5;
 
-        const root = new TransformNode(`enemyRoot_${idx}`, this.scene);
-        root.position.set(ex, ey, ez);
+    MARMARA_REGIONS.forEach((reg, idx) => {
+      const ex = reg.x + 14;
+      const ez = reg.z - 14;
+      const ey = Math.max(0.2, this.world.getHeightAt(ex, ez));
 
-        const clone = template.clone(`enemyModel_${idx}`, root);
-        if (clone) {
-          clone.setEnabled(true);
-          clone.scaling = new Vector3(0.085, 0.085, 0.085);
-          clone.getChildMeshes().forEach((m: AbstractMesh) => {
-            m.isPickable = true;
-            m.name = `enemyHit_${idx}`;
-          });
-        }
+      const root = new TransformNode(`enemyRoot_${idx}`, this.scene);
+      root.position.set(ex, ey, ez);
 
-        // İsabet kutusu (Ray hit için kesin algılama)
-        const hitbox = MeshBuilder.CreateBox(`enemyHit_${idx}`, { width: 0.85, height: 1.8, depth: 0.85 }, this.scene);
-        hitbox.parent = root;
-        hitbox.position.y = 0.9;
-        hitbox.visibility = 0;
-        hitbox.isPickable = true;
+      const body = MeshBuilder.CreateCylinder(`eBody_${idx}`, { diameterTop: 0.48, diameterBottom: 0.38, height: 1.35, tessellation: 12 }, this.scene);
+      body.parent = root;
+      body.position.y = 0.72;
+      body.material = enemyUniform;
+      body.name = `enemyHit_${idx}`;
 
-        this.bots.push({
-          id: `enemyHit_${idx}`,
-          root,
-          hp: 100,
-          fireCooldown: 1.5,
-          patrolAngle: idx * 0.7
-        });
+      const head = MeshBuilder.CreateSphere(`eHead_${idx}`, { diameter: 0.28, segments: 12 }, this.scene);
+      head.parent = root;
+      head.position.y = 1.58;
+      head.material = gearMat;
+      head.name = `enemyHit_${idx}`;
+
+      const gun = MeshBuilder.CreateBox(`eGun_${idx}`, { width: 0.06, height: 0.1, depth: 0.65 }, this.scene);
+      gun.parent = root;
+      gun.position.set(0.25, 1.15, 0.3);
+      gun.material = gearMat;
+      gun.name = `enemyHit_${idx}`;
+
+      this.bots.push({
+        id: `enemyHit_${idx}`,
+        root,
+        hp: 100,
+        fireCooldown: 1.5
       });
-    } catch (e) {
-      console.warn('Rakip modelleri yüklenemedi:', e);
-    }
+    });
   }
 
   public damageEnemy(meshName: string, dmg: number): boolean {
@@ -83,7 +74,7 @@ export class EnemySquadSystem {
     if (bot.hp <= 0) {
       bot.root.dispose();
       this.bots = this.bots.filter((b) => b.id !== meshName);
-      return true; // Rakip elendi!
+      return true;
     }
     return false;
   }
@@ -93,7 +84,6 @@ export class EnemySquadSystem {
       const dist = Vector3.Distance(bot.root.position, playerPos);
       if (dist > 140) continue;
 
-      // Oyuncuya dön ve yaklaş
       const toPlayer = playerPos.subtract(bot.root.position);
       toPlayer.y = 0;
       bot.root.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
@@ -104,11 +94,10 @@ export class EnemySquadSystem {
         bot.root.position.y = Math.max(0.2, this.world.getHeightAt(bot.root.position.x, bot.root.position.z));
       }
 
-      // Oyuncuya ateş aç
       bot.fireCooldown -= dt;
       if (bot.fireCooldown <= 0 && dist < 85) {
         bot.fireCooldown = 1.6 + Math.random() * 0.8;
-        const start = bot.root.position.add(new Vector3(0, 1.4, 0));
+        const start = bot.root.position.add(new Vector3(0, 1.35, 0));
         const end = playerPos.add(new Vector3((Math.random() - 0.5) * 1.4, 1.2, (Math.random() - 0.5) * 1.4));
         const shotLine = MeshBuilder.CreateLines('enemyTracer', { points: [start, end] }, this.scene);
         shotLine.color = new Color3(1, 0.25, 0.15);
