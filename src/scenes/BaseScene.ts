@@ -1,6 +1,7 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
+import { PostProcessingPipeline } from '../core/PostProcessingPipeline';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
 import { SettingsStore } from '../core/SettingsStore';
 import { SoldierModel } from '../player/SoldierModel';
@@ -14,6 +15,7 @@ import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { WeaponAttachments } from '../systems/WeaponAttachments';
+import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 
@@ -87,6 +89,8 @@ export class BaseScene {
 
     this.world = new MarmaraWorld(this.scene);
     this.landmarks = new LandmarksAndProps(this.scene, this.world);
+    new CityDetailsAndProps(this.scene, this.world);
+
     this.combat = new CombatAndVehicles(this.scene, this.world);
     this.attachments = new WeaponAttachments();
     this.consumables = new SurvivalConsumables();
@@ -102,6 +106,7 @@ export class BaseScene {
     });
 
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
+    new PostProcessingPipeline(this.scene, this.cameraRig.getCamera(), isMobile);
     this.dropSystem = new DropSystem(this.scene, this.playerRoot);
 
     this.soldier.setPerspective('TPS', this.cameraRig.getCamera());
@@ -113,22 +118,16 @@ export class BaseScene {
         this.attachments.deploySmokeScreen(this.scene, this.playerRoot.position);
         radio.showMessage('💨 Sis Bombası Atıldı!');
       }
-      if (e.code === 'KeyB') {
-        const m = this.attachments.toggleFireMode();
-        radio.showMessage(`🔫 Atış Modu: ${m}`);
-      }
-      if (e.code === 'KeyT') {
-        const sc = this.attachments.cycleScope();
-        radio.showMessage(`🔭 Dürbün Değişti: ${sc}`);
-      }
+      if (e.code === 'KeyB') radio.showMessage(`🔫 Atış Modu: ${this.attachments.toggleFireMode()}`);
+      if (e.code === 'KeyT') radio.showMessage(`🔭 Dürbün: ${this.attachments.cycleScope()}`);
       if (e.code === 'KeyY') radio.sendRadioCall(this.radioIdx++);
       if (e.code === 'KeyH' && this.dropSystem.phase === 'landed') {
         radio.callAirstrike(this.scene, this.cameraRig.getCamera(), this.combat.kills, (pos) => {
           this.triggerExplosionAt(pos, 16);
         });
       }
-      if (e.code === 'Digit4' && this.consumables.usePainkiller()) radio.showMessage('💊 Ağrı Kesici Kullanıldı (+60 Enerji)', '#fb923c');
-      if (e.code === 'Digit5' && this.consumables.useEnergyDrink()) radio.showMessage('⚡ Enerji İçeceği İçildi (+40 Enerji)', '#fb923c');
+      if (e.code === 'Digit4' && this.consumables.usePainkiller()) radio.showMessage('💊 Ağrı Kesici (+60 Enerji)', '#fb923c');
+      if (e.code === 'Digit5' && this.consumables.useEnergyDrink()) radio.showMessage('⚡ Enerji İçeceği (+40 Enerji)', '#fb923c');
       if (e.code === 'KeyQ') this.leanDir = this.leanDir === -1 ? 0 : -1;
       if (e.code === 'KeyE') this.leanDir = this.leanDir === 1 ? 0 : 1;
       if (e.code === 'Digit1') this.selectWeaponSlot(0);
@@ -189,7 +188,6 @@ export class BaseScene {
       this.onPerspectiveChange?.(mode);
     }
 
-    // Dürbün açıldığında karakter gövdesini gizle (Engelsiz nişan alma)
     if (this.dropSystem.phase === 'landed' && !this.combat.mountedVehicle) {
       this.soldier.root.setEnabled(!state.aimHeld);
     }
@@ -259,7 +257,6 @@ export class BaseScene {
           this.cameraRig.getCamera(),
           (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult),
           (hitName, dmg) => {
-            // Patlayıcı varil kontrolü
             const barrelPos = this.landmarks.detonateBarrel(hitName);
             if (barrelPos) {
               this.triggerExplosionAt(barrelPos, 11);
