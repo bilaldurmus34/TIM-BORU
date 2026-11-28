@@ -1,12 +1,16 @@
 import {
+  AbstractMesh,
   Color3,
   MeshBuilder,
-  PBRMaterial,
   Scene,
+  SceneLoader,
   TransformNode,
   Vector3
 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 import { MARMARA_REGIONS, MarmaraWorld } from '../world/MarmaraWorld';
+
+const SOLDIER_GLB_BASE = 'https://githubusercontent.com';
 
 export interface EnemyBot {
   id: string;
@@ -22,14 +26,11 @@ export class EnemySquadSystem {
     this.spawnEnemies();
   }
 
-  private spawnEnemies(): void {
-    const enemyUniform = new PBRMaterial('enemyUniPBR', this.scene);
-    enemyUniform.albedoColor = new Color3(0.42, 0.16, 0.16);
-    enemyUniform.roughness = 0.8;
-
-    const gearMat = new PBRMaterial('enemyGearPBR', this.scene);
-    gearMat.albedoColor = new Color3(0.12, 0.12, 0.14);
-    gearMat.roughness = 0.5;
+  private async spawnEnemies(): Promise<void> {
+    const res = await SceneLoader.ImportMeshAsync('', SOLDIER_GLB_BASE, 'Soldier.glb', this.scene);
+    const template = res.meshes.at(0);
+    if (!template) return;
+    template.setEnabled(false);
 
     MARMARA_REGIONS.forEach((reg, idx) => {
       const ex = reg.x + 14;
@@ -39,23 +40,23 @@ export class EnemySquadSystem {
       const root = new TransformNode(`enemyRoot_${idx}`, this.scene);
       root.position.set(ex, ey, ez);
 
-      const body = MeshBuilder.CreateCylinder(`eBody_${idx}`, { diameterTop: 0.48, diameterBottom: 0.38, height: 1.35, tessellation: 12 }, this.scene);
-      body.parent = root;
-      body.position.y = 0.72;
-      body.material = enemyUniform;
-      body.name = `enemyHit_${idx}`;
+      const clone = template.clone(`enemyModel_${idx}`, root);
+      if (clone) {
+        clone.setEnabled(true);
+        clone.scaling = new Vector3(1.05, 1.05, 1.05);
+        clone.rotationQuaternion = null;
+        clone.rotation.y = Math.PI;
+        clone.getChildMeshes().forEach((m: AbstractMesh) => {
+          m.isPickable = true;
+          m.name = `enemyHit_${idx}`;
+        });
+      }
 
-      const head = MeshBuilder.CreateSphere(`eHead_${idx}`, { diameter: 0.28, segments: 12 }, this.scene);
-      head.parent = root;
-      head.position.y = 1.58;
-      head.material = gearMat;
-      head.name = `enemyHit_${idx}`;
-
-      const gun = MeshBuilder.CreateBox(`eGun_${idx}`, { width: 0.06, height: 0.1, depth: 0.65 }, this.scene);
-      gun.parent = root;
-      gun.position.set(0.25, 1.15, 0.3);
-      gun.material = gearMat;
-      gun.name = `enemyHit_${idx}`;
+      const hitbox = MeshBuilder.CreateBox(`enemyHit_${idx}`, { width: 0.9, height: 1.85, depth: 0.9 }, this.scene);
+      hitbox.parent = root;
+      hitbox.position.y = 0.92;
+      hitbox.visibility = 0;
+      hitbox.isPickable = true;
 
       this.bots.push({
         id: `enemyHit_${idx}`,
