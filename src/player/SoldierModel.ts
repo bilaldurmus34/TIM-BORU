@@ -26,7 +26,6 @@ export class SoldierModel {
     this.root = new TransformNode('soldierRoot', scene);
     this.root.parent = parentAnchor;
 
-    // Gerçekçi Dürbünlü MPT-76 Silah Grubu
     this.weaponRoot = new TransformNode('mpt76Root', scene);
     this.weaponRoot.parent = this.root;
     this.weaponRoot.position.set(0.22, 1.25, 0.35);
@@ -65,7 +64,6 @@ export class SoldierModel {
 
   private async loadRiggedCharacter(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
-      // Gerçek kemik iskeletli ve koşu/yürüyüş animasyonlu 3D karakter
       const res = await SceneLoader.ImportMeshAsync(
         '',
         'https://babylonjs.com',
@@ -115,7 +113,6 @@ export class SoldierModel {
     this.root.scaling.y = stanceScaleY;
     this.recoilKick = Math.max(0, this.recoilKick - dt * 0.6);
 
-    // İskelet Animasyon Kontrolü (Bekleme / Yürüme / Koşma)
     if (this.animGroups.length > 0) {
       const idle = this.animGroups.find((a) => a.name.toLowerCase().includes('idle')) ?? this.animGroups.at(0);
       const walk = this.animGroups.find((a) => a.name.toLowerCase().includes('walk') || a.name.toLowerCase().includes('run')) ?? this.animGroups.at(1);
