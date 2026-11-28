@@ -14,12 +14,16 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
-const SOLDIER_GLB_BASE = 'https://githubusercontent.com';
+const RIGGED_CHAR_BASE =
+  'https://githubusercontent.com';
 
 export class SoldierModel {
   public readonly root: TransformNode;
-  private characterMeshes: AbstractMesh[] = [];
+  private readonly fallbackBody: TransformNode;
+  private riggedMeshes: AbstractMesh[] = [];
   private animGroups: AnimationGroup[] = [];
+  private hasRigged = false;
+
   private readonly weaponRoot: TransformNode;
   private readonly muzzleFlash: Mesh;
   private recoilKick = 0;
@@ -28,14 +32,37 @@ export class SoldierModel {
     this.root = new TransformNode('soldierRoot', scene);
     this.root.parent = parentAnchor;
 
-    this.weaponRoot = new TransformNode('mpt76Root', scene);
-    this.weaponRoot.parent = this.root;
-    this.weaponRoot.position.set(0.22, 1.25, 0.32);
+    this.fallbackBody = new TransformNode('fallbackBody', scene);
+    this.fallbackBody.parent = this.root;
+
+    const camoMat = new PBRMaterial('camoPBR', scene);
+    camoMat.albedoColor = new Color3(0.19, 0.26, 0.17);
+    camoMat.roughness = 0.82;
+
+    const armorMat = new PBRMaterial('armorPBR', scene);
+    armorMat.albedoColor = new Color3(0.11, 0.13, 0.11);
+    armorMat.roughness = 0.55;
 
     const gunMat = new PBRMaterial('gunMetalPBR', scene);
     gunMat.albedoColor = new Color3(0.08, 0.09, 0.1);
     gunMat.roughness = 0.28;
     gunMat.metallic = 0.9;
+
+    // Anında Görünen Yedek Komando Gövdesi (.glb inene kadar boşluk olmaz)
+    const torso = MeshBuilder.CreateCylinder('fbTorso', { diameterTop: 0.45, diameterBottom: 0.36, height: 0.95, tessellation: 14 }, scene);
+    torso.parent = this.fallbackBody;
+    torso.position.y = 1.05;
+    torso.material = camoMat;
+
+    const head = MeshBuilder.CreateSphere('fbHead', { diameter: 0.28, segments: 14 }, scene);
+    head.parent = this.fallbackBody;
+    head.position.y = 1.66;
+    head.material = armorMat;
+
+    // MPT-76 Tüfek
+    this.weaponRoot = new TransformNode('mpt76Root', scene);
+    this.weaponRoot.parent = this.root;
+    this.weaponRoot.position.set(0.24, 1.22, 0.34);
 
     const body = MeshBuilder.CreateBox('gunBody', { width: 0.05, height: 0.09, depth: 0.56 }, scene);
     body.parent = this.weaponRoot;
@@ -61,31 +88,47 @@ export class SoldierModel {
     this.muzzleFlash.material = fMat;
     this.muzzleFlash.isVisible = false;
 
-    this.loadRiggedSoldier(onLoaded);
+    const initialMeshes = this.root.getChildMeshes();
+    initialMeshes.forEach((m) => (m.isPickable = false));
+    onLoaded?.(initialMeshes);
+
+    this.loadRiggedModel(onLoaded);
   }
 
-  private async loadRiggedSoldier(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
-    const res = await SceneLoader.ImportMeshAsync('', SOLDIER_GLB_BASE, 'Soldier.glb', this.scene);
-    const glbRoot = res.meshes.at(0);
-    if (glbRoot) {
+  private async loadRiggedModel(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
+    try {
+      const res = await SceneLoader.ImportMeshAsync('', RIGGED_CHAR_BASE, 'CesiumMan.glb', this.scene);
+      const glbRoot = res.meshes.at(0);
+      if (!glbRoot) return;
+
+      // Gerçek iskeletli 3D karakter indi -> yedek gövdeyi gizle
+      this.fallbackBody.getChildMeshes().forEach((m) => (m.isVisible = false));
       glbRoot.parent = this.root;
-      glbRoot.scaling = new Vector3(1.05, 1.05, 1.05);
+      glbRoot.scaling = new Vector3(1.12, 1.12, 1.12);
       glbRoot.rotationQuaternion = null;
       glbRoot.rotation.y = Math.PI;
+
+      this.riggedMeshes = res.meshes;
+      this.animGroups = res.animationGroups;
+      this.hasRigged = true;
+      this.riggedMeshes.forEach((m) => (m.isPickable = false));
+      onLoaded?.(this.riggedMeshes);
+    } catch {
+      // Ağ hatası olursa yedek gövde görünmeye devam eder
     }
-    this.characterMeshes = res.meshes;
-    this.animGroups = res.animationGroups;
-    this.characterMeshes.forEach((m) => (m.isPickable = false));
-    onLoaded?.(this.characterMeshes);
   }
 
   public setPerspective(mode: 'FPS' | 'TPS', camera: UniversalCamera): void {
     const isTps = mode === 'TPS';
-    this.characterMeshes.forEach((m) => (m.isVisible = isTps));
+    if (this.hasRigged) {
+      this.riggedMeshes.forEach((m) => (m.isVisible = isTps));
+    } else {
+      this.fallbackBody.getChildMeshes().forEach((m) => (m.isVisible = isTps));
+    }
 
     if (isTps) {
       this.weaponRoot.parent = this.root;
-      this.weaponRoot.position.set(0.22, 1.25, 0.32);
+      this.weaponRoot.position.set(0.24, 1.22, 0.34);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
       this.weaponRoot.parent = camera;
@@ -106,18 +149,12 @@ export class SoldierModel {
     this.root.scaling.y = stanceScaleY;
     this.recoilKick = Math.max(0, this.recoilKick - dt * 0.6);
 
-    if (this.animGroups.length > 0) {
-      const idle = this.animGroups.find((a) => a.name === 'Idle') ?? this.animGroups.at(0);
-      const walk = this.animGroups.find((a) => a.name === 'Walk') ?? this.animGroups.at(1);
-      const run = this.animGroups.find((a) => a.name === 'Run') ?? walk;
-
-      const targetAnim = speed > 7.5 ? run : speed > 0.3 ? walk : idle;
-      for (const ag of this.animGroups) {
-        if (ag === targetAnim) {
-          if (!ag.isPlaying) ag.start(true, 1.0);
-        } else if (ag.isPlaying) {
-          ag.stop();
-        }
+    const anim = this.animGroups.at(0);
+    if (anim) {
+      if (speed > 0.25) {
+        if (!anim.isPlaying) anim.start(true, speed > 7.5 ? 1.5 : 1.0);
+      } else if (anim.isPlaying) {
+        anim.stop();
       }
     }
 
