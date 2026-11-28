@@ -1,21 +1,23 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
-import { PostProcessingPipeline } from '../core/PostProcessingPipeline';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
 import { SettingsStore } from '../core/SettingsStore';
+import { UltraHdShaders } from '../core/UltraHdShaders';
 import { SoldierModel } from '../player/SoldierModel';
 import { CameraRig } from '../systems/CameraRig';
 import { CombatAndVehicles } from '../systems/CombatAndVehicles';
 import { CombatFeedback } from '../systems/CombatFeedback';
 import { DropPhase, DropSystem } from '../systems/DropSystem';
 import { EnemySquadSystem } from '../systems/EnemySquadSystem';
+import { FootstepAndShellFx } from '../systems/FootstepAndShellFx';
 import { InputManager } from '../systems/InputManager';
 import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
+import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 
@@ -42,6 +44,7 @@ export interface HudTelemetry {
 export class BaseScene {
   private readonly scene: Scene;
   private readonly atmosphere: RealisticAtmosphere;
+  private readonly weather: DynamicWeatherAndTime;
   private readonly world: MarmaraWorld;
   private readonly landmarks: LandmarksAndProps;
   public readonly combat: CombatAndVehicles;
@@ -49,6 +52,7 @@ export class BaseScene {
   public readonly consumables: SurvivalConsumables;
   private readonly tactical: TacticalMechanics;
   private readonly feedback: CombatFeedback;
+  private readonly shellFx: FootstepAndShellFx;
   private readonly enemies: EnemySquadSystem;
   private readonly perf: PerformanceManager;
   private readonly playerRoot: TransformNode;
@@ -85,6 +89,7 @@ export class BaseScene {
     this.scene.clearColor = new Color4(0.45, 0.65, 0.85, 1.0);
 
     this.atmosphere = new RealisticAtmosphere(this.scene);
+    this.weather = new DynamicWeatherAndTime(this.scene, this.atmosphere.sunLight);
     this.perf = new PerformanceManager(engine, this.scene, isMobile);
 
     this.world = new MarmaraWorld(this.scene);
@@ -96,6 +101,7 @@ export class BaseScene {
     this.consumables = new SurvivalConsumables();
     this.tactical = new TacticalMechanics(this.scene, this.world);
     this.feedback = new CombatFeedback(this.scene);
+    this.shellFx = new FootstepAndShellFx(this.scene);
     this.enemies = new EnemySquadSystem(this.scene, this.world);
 
     this.playerRoot = new TransformNode('playerRoot', this.scene);
@@ -106,7 +112,7 @@ export class BaseScene {
     });
 
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
-    new PostProcessingPipeline(this.scene, this.cameraRig.getCamera(), isMobile);
+    new UltraHdShaders(this.scene, this.cameraRig.getCamera(), isMobile);
     this.dropSystem = new DropSystem(this.scene, this.playerRoot);
 
     this.soldier.setPerspective('TPS', this.cameraRig.getCamera());
@@ -118,6 +124,7 @@ export class BaseScene {
         this.attachments.deploySmokeScreen(this.scene, this.playerRoot.position);
         radio.showMessage('💨 Sis Bombası Atıldı!');
       }
+      if (e.code === 'KeyN') radio.showMessage(`🌤️ Zaman Dilimi: ${this.weather.cycleTimePreset()}`);
       if (e.code === 'KeyB') radio.showMessage(`🔫 Atış Modu: ${this.attachments.toggleFireMode()}`);
       if (e.code === 'KeyT') radio.showMessage(`🔭 Dürbün: ${this.attachments.cycleScope()}`);
       if (e.code === 'KeyY') radio.sendRadioCall(this.radioIdx++);
@@ -253,8 +260,9 @@ export class BaseScene {
       if (canFire) {
         this.singleShotLock = true;
         const recMult = this.attachments.getRecoilMultiplier();
+        const cam = this.cameraRig.getCamera();
         const fired = this.combat.tryFire(
-          this.cameraRig.getCamera(),
+          cam,
           (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult),
           (hitName, dmg) => {
             const barrelPos = this.landmarks.detonateBarrel(hitName);
@@ -270,10 +278,15 @@ export class BaseScene {
                 this.combat.kills++;
                 this.feedback.spawnDeathCrate(res.position);
               }
+            } else {
+              this.shellFx.spawnBulletHole(this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18)));
             }
           }
         );
-        if (fired) this.soldier.triggerFireEffect();
+        if (fired) {
+          this.soldier.triggerFireEffect();
+          this.shellFx.ejectShell(cam.globalPosition, cam.getDirection(Vector3.Right()));
+        }
       }
       if (state.reloadPressed) this.combat.reload();
 
@@ -361,6 +374,7 @@ export class BaseScene {
       }
     }
 
+    this.shellFx.updateFootDust(dt, this.playerRoot.position, speedNow);
     this.soldier.update(dt, speedNow, scaleY, state.aimHeld);
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
     const reg = this.world.getNearestRegion(this.playerRoot.position);
