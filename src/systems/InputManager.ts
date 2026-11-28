@@ -6,6 +6,12 @@ export interface InputState {
   sprint: boolean;
   jumpPressed: boolean;
   cameraTogglePressed: boolean;
+  fireHeld: boolean;
+  aimHeld: boolean;
+  reloadPressed: boolean;
+  crouchPressed: boolean;
+  pronePressed: boolean;
+  interactPressed: boolean;
 }
 
 export class InputManager {
@@ -14,8 +20,18 @@ export class InputManager {
   private virtualLook = { x: 0, y: 0 };
   private mouseLook = { x: 0, y: 0 };
   private virtualSprint = false;
+  private virtualFire = false;
+  private virtualAim = false;
+
   private jumpQueued = false;
   private cameraToggleQueued = false;
+  private reloadQueued = false;
+  private crouchQueued = false;
+  private proneQueued = false;
+  private interactQueued = false;
+
+  private mouseFire = false;
+  private mouseAim = false;
   private isPointerLocked = false;
   private enabled = false;
   private readonly canvas: HTMLCanvasElement;
@@ -30,6 +46,9 @@ export class InputManager {
     window.addEventListener('keyup', this.onKeyUp);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     window.addEventListener('mousemove', this.onMouseMove);
+    window.addEventListener('mousedown', this.onMouseDown);
+    window.addEventListener('mouseup', this.onMouseUp);
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('click', this.onCanvasClick);
   }
 
@@ -57,18 +76,27 @@ export class InputManager {
     this.mouseLook.y += e.movementY;
   };
 
+  private onMouseDown = (e: MouseEvent): void => {
+    if (!this.enabled || !this.isPointerLocked) return;
+    if (e.button === 0) this.mouseFire = true;
+    if (e.button === 2) this.mouseAim = true;
+  };
+
+  private onMouseUp = (e: MouseEvent): void => {
+    if (e.button === 0) this.mouseFire = false;
+    if (e.button === 2) this.mouseAim = false;
+  };
+
   private onKeyDown = (e: KeyboardEvent): void => {
     if (!this.enabled) return;
-
     if (!this.keys.has(e.code)) {
-      if (e.code === 'Space') {
-        this.jumpQueued = true;
-      }
-      if (e.code === 'KeyC') {
-        this.cameraToggleQueued = true;
-      }
+      if (e.code === 'Space') this.jumpQueued = true;
+      if (e.code === 'KeyC') this.cameraToggleQueued = true;
+      if (e.code === 'KeyR') this.reloadQueued = true;
+      if (e.code === 'ControlLeft') this.crouchQueued = true;
+      if (e.code === 'KeyZ') this.proneQueued = true;
+      if (e.code === 'KeyF') this.interactQueued = true;
     }
-
     this.keys.add(e.code);
   };
 
@@ -76,7 +104,6 @@ export class InputManager {
     this.keys.delete(e.code);
   };
 
-  // Mobil sanal kontrollerden gelen girdiler
   public setVirtualMove(x: number, z: number): void {
     this.virtualMove.x = Math.max(-1, Math.min(1, x));
     this.virtualMove.z = Math.max(-1, Math.min(1, z));
@@ -87,17 +114,15 @@ export class InputManager {
     this.virtualLook.y += dy;
   }
 
-  public setVirtualSprint(active: boolean): void {
-    this.virtualSprint = active;
-  }
-
-  public triggerJump(): void {
-    if (this.enabled) this.jumpQueued = true;
-  }
-
-  public triggerCameraToggle(): void {
-    if (this.enabled) this.cameraToggleQueued = true;
-  }
+  public setVirtualSprint(active: boolean): void { this.virtualSprint = active; }
+  public setVirtualFire(active: boolean): void { this.virtualFire = active; }
+  public toggleVirtualAim(): void { this.virtualAim = !this.virtualAim; }
+  public triggerJump(): void { if (this.enabled) this.jumpQueued = true; }
+  public triggerCameraToggle(): void { if (this.enabled) this.cameraToggleQueued = true; }
+  public triggerReload(): void { if (this.enabled) this.reloadQueued = true; }
+  public triggerCrouch(): void { if (this.enabled) this.crouchQueued = true; }
+  public triggerProne(): void { if (this.enabled) this.proneQueued = true; }
+  public triggerInteract(): void { if (this.enabled) this.interactQueued = true; }
 
   public poll(): InputState {
     let moveX = this.virtualMove.x;
@@ -121,25 +146,26 @@ export class InputManager {
       lookDeltaY: this.mouseLook.y + this.virtualLook.y,
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint,
       jumpPressed: this.jumpQueued,
-      cameraTogglePressed: this.cameraToggleQueued
+      cameraTogglePressed: this.cameraToggleQueued,
+      fireHeld: this.mouseFire || this.virtualFire,
+      aimHeld: this.mouseAim || this.virtualAim,
+      reloadPressed: this.reloadQueued,
+      crouchPressed: this.crouchQueued,
+      pronePressed: this.proneQueued,
+      interactPressed: this.interactQueued
     };
 
-    // Tek karelik (frame) deltaları sıfırla
     this.mouseLook.x = 0;
     this.mouseLook.y = 0;
     this.virtualLook.x = 0;
     this.virtualLook.y = 0;
     this.jumpQueued = false;
     this.cameraToggleQueued = false;
+    this.reloadQueued = false;
+    this.crouchQueued = false;
+    this.proneQueued = false;
+    this.interactQueued = false;
 
     return state;
-  }
-
-  public dispose(): void {
-    window.removeEventListener('keydown', this.onKeyDown);
-    window.removeEventListener('keyup', this.onKeyUp);
-    document.removeEventListener('pointerlockchange', this.onPointerLockChange);
-    window.removeEventListener('mousemove', this.onMouseMove);
-    this.canvas.removeEventListener('click', this.onCanvasClick);
   }
 }
