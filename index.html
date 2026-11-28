@@ -2,15 +2,19 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="manifest" href="/TIM-BORU/manifest.json" />
+    <meta name="theme-color" content="#0a0e12" />
     <title>TİM-BÖRÜ | Türkiye Battle Royale</title>
   </head>
   <body>
     <canvas id="renderCanvas"></canvas>
     <div id="ui-root"></div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/TIM-BORU/sw.js').catch(() => {});
+      }
+    </script>
   </body>
 </html>
