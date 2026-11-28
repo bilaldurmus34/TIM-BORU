@@ -10,6 +10,7 @@ import { MainMenu } from './ui/MainMenu';
 import { MatchSummaryOverlay } from './ui/MatchSummaryOverlay';
 import { MobileControls } from './ui/MobileControls';
 import { SettingsModal } from './ui/SettingsModal';
+import { TacticalControlBar } from './ui/TacticalControlBar';
 import { TacticalOverlays } from './ui/TacticalOverlays';
 
 async function bootstrap(): Promise<void> {
@@ -26,6 +27,7 @@ async function bootstrap(): Promise<void> {
   const radio = new RadioAndKillstreak(uiRoot);
   const summary = new MatchSummaryOverlay(uiRoot);
   new SettingsModal(uiRoot);
+  new TacticalControlBar(uiRoot, platform === 'mobile');
 
   let hud: MobileControls | null = null;
   let invModal: InventoryModal | null = null;
@@ -52,15 +54,19 @@ async function bootstrap(): Promise<void> {
 
   invModal = new InventoryModal(uiRoot, {
     onUseItem: (item) => {
-      if (item.effectType === 'heal') baseScene.combat.health = Math.min(100, baseScene.combat.health + item.effectValue);
-      else baseScene.combat.armor = Math.min(100, baseScene.combat.armor + item.effectValue);
+      if (item.effectType === 'heal') {
+        baseScene.combat.health = Math.min(100, baseScene.combat.health + item.effectValue);
+      } else {
+        baseScene.combat.armor = Math.min(100, baseScene.combat.armor + item.effectValue);
+      }
     },
     onSelectWeapon: (idx) => {
       baseScene.selectWeaponSlot(idx);
       sound.playReload();
     },
     getCurrentWeaponIndex: () => baseScene.combat.weaponIndex,
-    getStatsText: () => `Can: ${Math.round(baseScene.combat.health)} | Zırh: ${Math.round(baseScene.combat.armor)} | Enerji: %${Math.round(baseScene.consumables.energy)}`
+    getStatsText: () =>
+      `Can: ${Math.round(baseScene.combat.health)} | Zırh: ${Math.round(baseScene.combat.armor)} | Enerji: %${Math.round(baseScene.consumables.energy)}`
   });
 
   hud = new MobileControls(
