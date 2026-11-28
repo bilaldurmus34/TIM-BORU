@@ -45,7 +45,7 @@ export class InventoryModal {
     }
   }
 
-  public addLootToBag(name: string, isArmor: boolean): void {
+    public addLootToBag(_name: string, isArmor: boolean): void {
     const id = isArmor ? 'energy' : 'bandage';
     const found = this.items.find((x) => x.id === id);
     if (found) found.count += 1;
