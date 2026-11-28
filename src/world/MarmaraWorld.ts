@@ -62,7 +62,7 @@ export class MarmaraWorld {
 
     this.createWaterBodies();
     this.buildBridgesAndHighways();
-    this.buildCitiesForestsAndLoot();
+    this.buildEnterableBuildingsAndNature();
   }
 
   private createGrassSoilTexture(): DynamicTexture {
@@ -115,7 +115,6 @@ export class MarmaraWorld {
     const roadMat = new PBRMaterial('roadPBR', this.scene);
     roadMat.albedoTexture = this.createAsphaltTexture();
     roadMat.roughness = 0.82;
-    roadMat.metallic = 0.05;
 
     const towerMat = new PBRMaterial('towerPBR', this.scene);
     towerMat.albedoColor = new Color3(0.84, 0.85, 0.87);
@@ -136,7 +135,6 @@ export class MarmaraWorld {
       t2.position.set(-1642, 22, bz);
       t2.material = towerMat;
 
-      // Asma köprü çelik taşıyıcı halatları
       const cable1 = MeshBuilder.CreateLines(`cab1_${idx}`, {
         points: [new Vector3(-1722, 14, bz - 6), new Vector3(-1692, 44, bz - 6), new Vector3(-1667, 17, bz - 6), new Vector3(-1642, 44, bz - 6), new Vector3(-1612, 14, bz - 6)]
       }, this.scene);
@@ -242,11 +240,19 @@ export class MarmaraWorld {
     return tex;
   }
 
-  private buildCitiesForestsAndLoot(): void {
+  private addWall(name: string, x: number, y: number, z: number, w: number, h: number, d: number, mat: PBRMaterial): void {
+    const wall = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, this.scene);
+    wall.position.set(x, y, z);
+    wall.material = mat;
+    wall.receiveShadows = true;
+    wall.computeWorldMatrix(true);
+    this.buildingBounds.push(wall.getBoundingInfo().boundingBox);
+  }
+
+  private buildEnterableBuildingsAndNature(): void {
     const cityMat = new PBRMaterial('cityPBR', this.scene);
     cityMat.albedoTexture = this.createFacadeTexture();
     cityMat.roughness = 0.72;
-    cityMat.metallic = 0.15;
 
     const roofMat = new PBRMaterial('roofPBR', this.scene);
     roofMat.albedoColor = new Color3(0.56, 0.21, 0.14);
@@ -257,53 +263,59 @@ export class MarmaraWorld {
     milMat.roughness = 0.8;
 
     const lootMat = new StandardMaterial('lootMat', this.scene);
-    lootMat.emissiveColor = new Color3(0.85, 0.62, 0.1);
+    lootMat.emissiveColor = new Color3(0.95, 0.72, 0.12);
 
     MARMARA_REGIONS.forEach((reg, rIdx) => {
-      const count = reg.city === 'İstanbul' ? 14 : 8;
+      const count = reg.city === 'İstanbul' ? 10 : 6;
       for (let i = 0; i < count; i++) {
-        const bx = reg.x + ((i % 4) - 1.5) * 28;
-        const bz = reg.z + (Math.floor(i / 4) - 1) * 28;
+        const bx = reg.x + ((i % 3) - 1) * 32;
+        const bz = reg.z + (Math.floor(i / 3) - 1) * 32;
         const by = this.getHeightAt(bx, bz);
         if (by < 0) continue;
 
-        const h = reg.city === 'İstanbul' ? 16 + (i % 3) * 6 : 6.5 + (i % 2) * 3.5;
-        const bMesh = MeshBuilder.CreateBox(`bld_${rIdx}_${i}`, { width: 12, height: h, depth: 12 }, this.scene);
-        bMesh.position.set(bx, by + h / 2, bz);
-        bMesh.material = reg.isMilitary ? milMat : cityMat;
-        bMesh.receiveShadows = true;
-        bMesh.computeWorldMatrix(true);
-        this.buildingBounds.push(bMesh.getBoundingInfo().boundingBox);
+        const w = 12;
+        const h = reg.city === 'İstanbul' ? 11 : 6.2;
+        const mat = reg.isMilitary ? milMat : cityMat;
 
-        if (!reg.isMilitary && reg.city !== 'İstanbul') {
-          const roof = MeshBuilder.CreateCylinder(
-            `rf_${rIdx}_${i}`,
-            { diameterTop: 0, diameterBottom: 16.5, height: 3.2, tessellation: 4 },
-            this.scene
-          );
-          roof.position.set(bx, by + h + 1.6, bz);
-          roof.rotation.y = Math.PI / 4;
-          roof.material = roofMat;
-          roof.isPickable = false;
+        // İçi gezilebilir 4 duvarlı + açık kapılı bina
+        this.addWall(`bld_${rIdx}_${i}_N`, bx, by + h / 2, bz + w / 2, w, h, 0.5, mat);
+        this.addWall(`bld_${rIdx}_${i}_W`, bx - w / 2, by + h / 2, bz, 0.5, h, w, mat);
+        this.addWall(`bld_${rIdx}_${i}_E`, bx + w / 2, by + h / 2, bz, 0.5, h, w, mat);
+        // Ön cephe: 2.8m genişliğinde açık kapı boşluğu bırak
+        this.addWall(`bld_${rIdx}_${i}_SL`, bx - 3.7, by + h / 2, bz - w / 2, 4.6, h, 0.5, mat);
+        this.addWall(`bld_${rIdx}_${i}_SR`, bx + 3.7, by + h / 2, bz - w / 2, 4.6, h, 0.5, mat);
+
+        // Tavan / Çatı
+        const roof = MeshBuilder.CreateBox(`rf_${rIdx}_${i}`, { width: w + 0.6, height: 0.5, depth: w + 0.6 }, this.scene);
+        roof.position.set(bx, by + h + 0.25, bz);
+        roof.material = reg.isMilitary ? milMat : roofMat;
+        roof.isPickable = false;
+
+        // Bina içi ganimet kutusu
+        if (i % 2 === 0) {
+          const box = MeshBuilder.CreateBox(`loot_${rIdx}_${i}`, { width: 0.9, height: 0.55, depth: 0.7 }, this.scene);
+          box.position.set(bx, by + 0.3, bz + 1.5);
+          box.material = lootMat;
+          box.isPickable = false;
+
+          this.lootDrops.push({
+            id: `loot_${rIdx}_${i}`,
+            label: reg.isMilitary ? 'Askerî Çelik Yelek & 5.56mm' : 'İlk Yardım Çantası & Mermi',
+            type: reg.isMilitary ? 'armor' : 'heal',
+            amount: reg.isMilitary ? 50 : 35,
+            mesh: box
+          });
         }
       }
-
-      const lx = reg.x + 8;
-      const lz = reg.z + 8;
-      const ly = Math.max(0.4, this.getHeightAt(lx, lz));
-      const box = MeshBuilder.CreateBox(`loot_${rIdx}`, { width: 1.0, height: 0.65, depth: 0.75 }, this.scene);
-      box.position.set(lx, ly + 0.32, lz);
-      box.material = lootMat;
-      box.isPickable = false;
-
-      this.lootDrops.push({
-        id: `loot_${rIdx}`,
-        label: reg.isMilitary ? 'Askerî Mühimmat & Zırh' : 'İlk Yardım & 5.56mm Mermi',
-        type: reg.isMilitary ? 'armor' : 'heal',
-        amount: reg.isMilitary ? 50 : 30,
-        mesh: box
-      });
     });
+
+    // Kayalar ve Ağaçlar
+    const baseRock = MeshBuilder.CreateSphere('bRock', { diameter: 2.6, segments: 6 }, this.scene);
+    const rockMat = new PBRMaterial('rockPBR', this.scene);
+    rockMat.albedoColor = new Color3(0.42, 0.41, 0.39);
+    rockMat.roughness = 0.92;
+    baseRock.material = rockMat;
+    baseRock.isVisible = false;
 
     const baseTrunk = MeshBuilder.CreateCylinder('bTrunk', { diameter: 0.65, height: 3.4, tessellation: 8 }, this.scene);
     const trunkMat = new PBRMaterial('trunkPBR', this.scene);
@@ -332,6 +344,13 @@ export class MarmaraWorld {
       const cInst = baseCrown.createInstance(`cr_${i}`);
       cInst.position.set(tx, ty + 5.2, tz);
       cInst.isPickable = false;
+
+      if (i % 4 === 0) {
+        const rInst = baseRock.createInstance(`rk_${i}`);
+        rInst.position.set(tx + 3, ty + 0.6, tz + 2);
+        rInst.scaling.set(1.3, 0.7, 1.1);
+        rInst.isPickable = false;
+      }
     }
   }
 
