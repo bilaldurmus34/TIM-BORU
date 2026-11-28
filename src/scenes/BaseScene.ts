@@ -6,6 +6,7 @@ import { CameraRig } from '../systems/CameraRig';
 import { CombatAndVehicles } from '../systems/CombatAndVehicles';
 import { DropPhase, DropSystem } from '../systems/DropSystem';
 import { InputManager } from '../systems/InputManager';
+import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 
 export interface HudTelemetry {
@@ -27,7 +28,8 @@ export interface HudTelemetry {
 export class BaseScene {
   private readonly scene: Scene;
   private readonly world: MarmaraWorld;
-  private readonly combat: CombatAndVehicles;
+  public readonly combat: CombatAndVehicles;
+  private readonly tactical: TacticalMechanics;
   private readonly perf: PerformanceManager;
   private readonly playerRoot: TransformNode;
   private readonly soldier: SoldierModel;
@@ -59,6 +61,7 @@ export class BaseScene {
 
     this.world = new MarmaraWorld(this.scene);
     this.combat = new CombatAndVehicles(this.scene, this.world);
+    this.tactical = new TacticalMechanics(this.scene, this.world);
     this.playerRoot = new TransformNode('playerRoot', this.scene);
     this.playerRoot.position = new Vector3(-1850, 256, -150);
 
@@ -68,6 +71,23 @@ export class BaseScene {
 
     this.soldier.setPerspective('TPS', this.cameraRig.getCamera());
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
+      if (e.code === 'Digit1') this.selectWeaponSlot(0);
+      if (e.code === 'Digit2') this.selectWeaponSlot(1);
+      if (e.code === 'Digit3') this.selectWeaponSlot(2);
+    });
+  }
+
+  public throwPlayerGrenade(): void {
+    const cam = this.cameraRig.getCamera();
+    this.tactical.throwGrenade(cam.globalPosition, cam.getDirection(Vector3.Forward()));
+  }
+
+  public selectWeaponSlot(idx: number): void {
+    this.combat.weaponIndex = idx;
+    this.combat.ammoInMag = this.combat.getCurrentWeapon().magSize;
   }
 
   private checkWallCollision(pos: Vector3): boolean {
@@ -77,7 +97,6 @@ export class BaseScene {
     }
     return false;
   }
-
   public update(dt: number): void {
     const state = this.input.poll();
     if (state.cameraTogglePressed) {
@@ -88,6 +107,9 @@ export class BaseScene {
 
     this.cameraRig.update(state.lookDeltaX, state.lookDeltaY, dt, state.aimHeld);
     this.dropSystem.updatePlane(dt, this.playerRoot);
+    this.tactical.update(dt, this.playerRoot.position, (dmg) => {
+      this.combat.health = Math.max(0, this.combat.health - dmg);
+    });
 
     let promptText = '';
     let speedNow = 0;
@@ -128,6 +150,8 @@ export class BaseScene {
 
       const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
       const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
+      const dropPos = this.tactical.getAirdropPos();
+      const nearAirdrop = dropPos && Vector3.Distance(dropPos, this.playerRoot.position) < 4.5;
 
       if (this.combat.mountedVehicle) {
         promptText = `[F] ${this.combat.mountedVehicle.name} İn`;
@@ -135,6 +159,14 @@ export class BaseScene {
           this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
           this.combat.mountedVehicle = null;
           this.soldier.root.setEnabled(true);
+        }
+      } else if (nearAirdrop) {
+        promptText = '[F] Yardım Sandığını Aç (JNG-90 Bora + Zırh)';
+        if (state.interactPressed && this.tactical.collectAirdrop()) {
+          this.selectWeaponSlot(2);
+          this.combat.armor = 100;
+          this.combat.health = 100;
+          this.combat.reserveAmmo += 60;
         }
       } else if (veh) {
         promptText = `[F] ${veh.name} Bin`;
