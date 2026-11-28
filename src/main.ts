@@ -4,8 +4,10 @@ import { GameConfig } from './core/GameConfig';
 import { SoundEngine } from './core/SoundEngine';
 import { BaseScene } from './scenes/BaseScene';
 import { InputManager } from './systems/InputManager';
+import { RadioAndKillstreak } from './systems/RadioAndKillstreak';
 import { InventoryModal } from './ui/InventoryModal';
 import { MainMenu } from './ui/MainMenu';
+import { MatchSummaryOverlay } from './ui/MatchSummaryOverlay';
 import { MobileControls } from './ui/MobileControls';
 import { SettingsModal } from './ui/SettingsModal';
 import { TacticalOverlays } from './ui/TacticalOverlays';
@@ -21,7 +23,10 @@ async function bootstrap(): Promise<void> {
   const sound = new SoundEngine();
   const inputManager = new InputManager(canvas);
   const overlays = new TacticalOverlays(uiRoot);
+  const radio = new RadioAndKillstreak(uiRoot);
+  const summary = new MatchSummaryOverlay(uiRoot);
   new SettingsModal(uiRoot);
+
   let hud: MobileControls | null = null;
   let invModal: InventoryModal | null = null;
 
@@ -29,11 +34,18 @@ async function bootstrap(): Promise<void> {
     engine,
     inputManager,
     platform === 'mobile',
+    radio,
     (mode) => hud?.setCameraLabel(mode),
     (telemetry) => {
       hud?.updateTelemetry(telemetry);
       overlays.setScopeVisible(telemetry.isAiming && telemetry.dropPhase === 'landed');
       overlays.updateFullMap(telemetry.playerX, telemetry.playerZ, telemetry.zoneRadius);
+
+      if (telemetry.health <= 0) {
+        summary.showResult(false, telemetry.kills, telemetry.regionLabel, telemetry.survivalSec);
+      } else if (telemetry.alive === 1 && telemetry.kills > 0) {
+        summary.showResult(true, telemetry.kills, telemetry.regionLabel, telemetry.survivalSec);
+      }
     },
     (dmg, isHead) => overlays.flashHitmarker(dmg, isHead)
   );
@@ -48,7 +60,7 @@ async function bootstrap(): Promise<void> {
       sound.playReload();
     },
     getCurrentWeaponIndex: () => baseScene.combat.weaponIndex,
-    getStatsText: () => `Can: ${Math.round(baseScene.combat.health)} | Zırh: ${Math.round(baseScene.combat.armor)}`
+    getStatsText: () => `Can: ${Math.round(baseScene.combat.health)} | Zırh: ${Math.round(baseScene.combat.armor)} | Enerji: %${Math.round(baseScene.consumables.energy)}`
   });
 
   hud = new MobileControls(
