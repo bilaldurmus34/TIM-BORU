@@ -1,4 +1,4 @@
-import { Color3, Mesh, MeshBuilder, Ray, Scene, StandardMaterial, UniversalCamera, Vector3 } from '@babylonjs/core';
+import { Color3, Mesh, MeshBuilder, PBRMaterial, Ray, Scene, StandardMaterial, UniversalCamera, Vector3 } from '@babylonjs/core';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 
 export interface WeaponDef {
@@ -43,17 +43,11 @@ export class CombatAndVehicles {
   public mountedVehicle: VehicleEntity | null = null;
 
   constructor(private readonly scene: Scene, private readonly world: MarmaraWorld) {
-    this.spawnVehicles();
+    this.spawnDetailedVehicles();
   }
 
   public getCurrentWeapon(): WeaponDef {
     return ARSENAL.at(this.weaponIndex)!;
-  }
-
-  public switchWeapon(): void {
-    if (this.isReloading) return;
-    this.weaponIndex = (this.weaponIndex + 1) % ARSENAL.length;
-    this.ammoInMag = this.getCurrentWeapon().magSize;
   }
 
   public tryFire(
@@ -98,21 +92,63 @@ export class CombatAndVehicles {
     }, 1500);
   }
 
-  private spawnVehicles(): void {
-    const specs = [
-      { name: 'Taktik Askerî Jip', x: -1585, z: -175, isBoat: false, maxSpeed: 32, color: new Color3(0.25, 0.3, 0.2) },
-      { name: 'Sahil Güvenlik Teknesi', x: -1665, z: -160, isBoat: true, maxSpeed: 28, color: new Color3(0.12, 0.22, 0.36) }
-    ];
+  private spawnDetailedVehicles(): void {
+    const bodyMat = new PBRMaterial('jeepBodyPBR', this.scene);
+    bodyMat.albedoColor = new Color3(0.22, 0.28, 0.18);
+    bodyMat.roughness = 0.6;
+    bodyMat.metallic = 0.3;
 
-    specs.forEach((s, idx) => {
-      const mesh = MeshBuilder.CreateBox(`veh_${idx}`, { width: 2.2, height: s.isBoat ? 1.0 : 1.5, depth: 4.5 }, this.scene);
-      const mat = new StandardMaterial(`vehMat_${idx}`, this.scene);
-      mat.diffuseColor = s.color;
-      mesh.material = mat;
-      const y = s.isBoat ? -0.4 : Math.max(0.75, this.world.getHeightAt(s.x, s.z) + 0.75);
-      mesh.position.set(s.x, y, s.z);
-      this.vehicles.push({ name: s.name, isBoat: s.isBoat, mesh, speed: 0, maxSpeed: s.maxSpeed, fuel: 100 });
+    const wheelMat = new PBRMaterial('wheelPBR', this.scene);
+    wheelMat.albedoColor = new Color3(0.08, 0.08, 0.09);
+    wheelMat.roughness = 0.85;
+
+    const lightMat = new StandardMaterial('headlightMat', this.scene);
+    lightMat.emissiveColor = new Color3(1, 0.95, 0.75);
+
+    // 4 Tekerlekli, Kabinli ve Farlı Taktik Askerî Jip
+    const jx = -1582;
+    const jz = -175;
+    const jy = Math.max(0.75, this.world.getHeightAt(jx, jz) + 0.75);
+    const chassis = MeshBuilder.CreateBox('veh_jeep', { width: 2.1, height: 0.85, depth: 4.4 }, this.scene);
+    chassis.position.set(jx, jy, jz);
+    chassis.material = bodyMat;
+
+    const cabin = MeshBuilder.CreateBox('jeepCabin', { width: 1.9, height: 0.75, depth: 2.3 }, this.scene);
+    cabin.parent = chassis;
+    cabin.position.set(0, 0.75, -0.35);
+    cabin.material = bodyMat;
+
+    const wheelOffsets = [
+      new Vector3(-1.05, -0.25, 1.35),
+      new Vector3(1.05, -0.25, 1.35),
+      new Vector3(-1.05, -0.25, -1.35),
+      new Vector3(1.05, -0.25, -1.35)
+    ];
+    wheelOffsets.forEach((wo, wIdx) => {
+      const wheel = MeshBuilder.CreateCylinder(`wheel_${wIdx}`, { diameter: 0.85, height: 0.32, tessellation: 14 }, this.scene);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.parent = chassis;
+      wheel.position.copyFrom(wo);
+      wheel.material = wheelMat;
     });
+
+    [-0.7, 0.7].forEach((hx, hIdx) => {
+      const hl = MeshBuilder.CreateSphere(`hl_${hIdx}`, { diameter: 0.26 }, this.scene);
+      hl.parent = chassis;
+      hl.position.set(hx, 0.1, 2.2);
+      hl.material = lightMat;
+    });
+
+    this.vehicles.push({ name: 'Taktik Askerî Jip', isBoat: false, mesh: chassis, speed: 0, maxSpeed: 34, fuel: 100 });
+
+    // Sahil Güvenlik Teknesi
+    const boatMat = new PBRMaterial('boatPBR', this.scene);
+    boatMat.albedoColor = new Color3(0.12, 0.22, 0.36);
+    boatMat.roughness = 0.4;
+    const boat = MeshBuilder.CreateBox('veh_boat', { width: 2.4, height: 1.0, depth: 5.2 }, this.scene);
+    boat.position.set(-1665, -0.4, -160);
+    boat.material = boatMat;
+    this.vehicles.push({ name: 'Sahil Güvenlik Botu', isBoat: true, mesh: boat, speed: 0, maxSpeed: 28, fuel: 100 });
   }
 
   public updateMatchAndVehicles(dt: number, playerPos: Vector3, throttle: number, steer: number): void {
