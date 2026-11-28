@@ -11,8 +11,15 @@ export class MobileControls {
   private readonly bottomStats: HTMLDivElement;
   private readonly promptBox: HTMLDivElement;
   private readonly radarCtx: CanvasRenderingContext2D;
+  private matchEnded = false;
 
-  constructor(root: HTMLElement, platform: PlatformType, input: InputManager) {
+  constructor(
+    root: HTMLElement,
+    platform: PlatformType,
+    input: InputManager,
+    onToggleBag: () => void,
+    onThrowGrenade: () => void
+  ) {
     this.hudContainer = document.createElement('div');
     this.hudContainer.className = 'ingame-hud hidden';
 
@@ -22,9 +29,12 @@ export class MobileControls {
           <span id="hud-region">İstanbul</span> | Alan: <span id="hud-zone">2200</span>m
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-          <button id="btn-toggle-cam" class="hud-action-btn">
-            Kamera: <span id="cam-mode-label">TPS</span> (C)
-          </button>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-open-bag" class="hud-action-btn">Çanta (I)</button>
+            <button id="btn-toggle-cam" class="hud-action-btn">
+              <span id="cam-mode-label">TPS</span> (C)
+            </button>
+          </div>
           <canvas id="mini-radar" width="132" height="132"
             style="border-radius:50%;border:2px solid #4cc9f0;background:rgba(10,20,28,0.85);">
           </canvas>
@@ -43,6 +53,7 @@ export class MobileControls {
         <div class="mobile-action-buttons">
           <button id="btn-mobile-fire" class="touch-btn" style="background:rgba(220,38,38,0.85);">ATEŞ</button>
           <button id="btn-mobile-aim" class="touch-btn">DÜRBÜN</button>
+          <button id="btn-mobile-grenade" class="touch-btn">BOMBA</button>
           <button id="btn-mobile-reload" class="touch-btn">R</button>
           <button id="btn-mobile-interact" class="touch-btn">AL/BİN</button>
           <button id="btn-mobile-jump" class="touch-btn">ATLA</button>
@@ -62,6 +73,14 @@ export class MobileControls {
     this.hudContainer.querySelector('#btn-toggle-cam')?.addEventListener('click', (e) => {
       e.stopPropagation();
       input.triggerCameraToggle();
+    });
+    this.hudContainer.querySelector('#btn-open-bag')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onToggleBag();
+    });
+    this.hudContainer.querySelector('#btn-mobile-grenade')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      onThrowGrenade();
     });
 
     if (platform === 'mobile') this.setupTouchControls(input);
@@ -162,6 +181,15 @@ export class MobileControls {
 
     ctx.clearRect(0, 0, size, size);
 
+    // Red Zone (Kırmızı Bombardıman Alanı)
+    const rxRed = mid + (-550 - data.playerX) * scale;
+    const ryRed = mid - (-220 - data.playerZ) * scale;
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+    ctx.beginPath();
+    ctx.arc(rxRed, ryRed, 180 * scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mavi Güvenli Bölge Çemberi
     const zx = mid + (-200 - data.playerX) * scale;
     const zy = mid - (0 - data.playerZ) * scale;
     ctx.beginPath();
@@ -191,6 +219,19 @@ export class MobileControls {
   }
 
   public updateTelemetry(data: HudTelemetry): void {
+    if (data.health <= 0 && !this.matchEnded) {
+      this.matchEnded = true;
+      document.exitPointerLock?.();
+      this.hudContainer.innerHTML = `
+        <div style="position:fixed;inset:0;background:rgba(10,12,16,0.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;z-index:50;">
+          <h1 style="color:#f87171;margin:0;">ELENDİN!</h1>
+          <div>Bölge: <strong>${data.regionLabel}</strong></div>
+          <button onclick="location.reload()" style="padding:12px 24px;background:#22c55e;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">YENİ MAÇA BAŞLA</button>
+        </div>
+      `;
+      return;
+    }
+
     this.regionLabel.textContent = data.regionLabel;
     this.zoneLabel.textContent = String(data.zoneRadius);
     this.bottomStats.textContent = data.vehicleLabel
