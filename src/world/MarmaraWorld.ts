@@ -64,6 +64,10 @@ export class MarmaraWorld {
     this.createWaterBodies();
     this.buildBridgesAndHighways();
     this.buildEnterableBuildingsAndNature();
+            const nearBridge1 = Math.abs(bz - 115) < 42 && bx > -1760 && bx < -1560;
+        const nearBridge2 = Math.abs(bz - 420) < 42 && bx > -1760 && bx < -1560;
+        if (by < 0.3 || nearBridge1 || nearBridge2) continue;
+
   }
 
   private createGrassSoilTexture(): DynamicTexture {
