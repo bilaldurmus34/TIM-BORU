@@ -3,44 +3,48 @@ import '@babylonjs/loaders/glTF';
 
 export class RealisticWeapons3D {
   public readonly root: TransformNode;
-  private rifleRoot: TransformNode | null = null;
+  private readonly weaponNodes: (TransformNode | null)[] = [null, null, null];
 
   constructor(private readonly scene: Scene) {
     this.root = new TransformNode('detailedWeaponHolder', scene);
-    this.loadRealRifleGlb();
+    this.loadAllWeapons();
   }
 
-  private async loadRealRifleGlb(): Promise<void> {
-    try {
-      const res = await SceneLoader.ImportMeshAsync(
-        '',
-        './models/',
-        'Assault Rifle by Zsky - vdTTlnlWO0.glb',
-        this.scene
-      );
-      const model = res.meshes.at(0);
-      if (!model) return;
+  private async loadAllWeapons(): Promise<void> {
+    const files = [
+      'weapons_mpt_76_rifle.glb',
+      'weapons_mp5_smg.glb',
+      'weapons_jng90_sniper_rifle.glb'
+    ];
 
-      model.parent = this.root;
-      model.position = Vector3.Zero();
-      model.rotationQuaternion = null;
+    for (let i = 0; i < files.length; i++) {
+      const file = files.at(i)!;
+      for (const base of ['./models/', './models/glg/']) {
+        try {
+          const res = await SceneLoader.ImportMeshAsync('', base, file, this.scene);
+          const model = res.meshes.at(0);
+          if (!model) continue;
 
-      model.computeWorldMatrix(true);
-      const b = model.getHierarchyBoundingVectors(true);
-      const maxLen = Math.max(0.1, b.max.x - b.min.x, b.max.z - b.min.z);
-      const s = 0.78 / maxLen;
-      model.scaling = new Vector3(s, s, s);
+          model.parent = this.root;
+          model.position = Vector3.Zero();
+          model.rotationQuaternion = null;
+          model.computeWorldMatrix(true);
+          const b = model.getHierarchyBoundingVectors(true);
+          const maxLen = Math.max(0.1, b.max.x - b.min.x, b.max.z - b.min.z);
+          const targetLen = i === 2 ? 1.15 : i === 1 ? 0.62 : 0.88;
+          const s = targetLen / maxLen;
+          model.scaling = new Vector3(s, s, s);
 
-      res.meshes.forEach((m) => (m.isPickable = false));
-      this.rifleRoot = model;
-    } catch (err) {
-      console.warn('Silah GLB yükleme uyarısı:', err);
+          res.meshes.forEach((m) => (m.isPickable = false));
+          model.setEnabled(i === 0);
+          this.weaponNodes[i] = model;
+          break;
+        } catch {}
+      }
     }
   }
 
   public setActiveWeapon(idx: number): void {
-    if (!this.rifleRoot) return;
-    const scaleBoost = idx === 2 ? 1.25 : idx === 1 ? 0.85 : 1.0;
-    this.rifleRoot.scaling.z = Math.abs(this.rifleRoot.scaling.x) * scaleBoost;
+    this.weaponNodes.forEach((node, i) => node?.setEnabled(i === idx));
   }
 }
