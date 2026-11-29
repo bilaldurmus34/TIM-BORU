@@ -38,7 +38,6 @@ import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 import { MosqueWorshipAndAdhan } from '../world/MosqueWorshipAndAdhan';
-import { RealGlbWorldAssets } from '../world/RealGlbWorldAssets';
 import { RealisticTrafficAndVehicles } from '../world/RealisticTrafficAndVehicles';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
 
