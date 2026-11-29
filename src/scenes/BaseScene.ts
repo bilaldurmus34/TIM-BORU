@@ -1,3 +1,5 @@
+import { TacticalDroneAndSonar } from '../systems/TacticalDroneAndSonar';
+import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
