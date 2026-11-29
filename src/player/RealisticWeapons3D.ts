@@ -1,54 +1,62 @@
-import { Scene, SceneLoader, TransformNode, Vector3 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+import { Color3, MeshBuilder, PBRMaterial, Scene, TransformNode, Vector3 } from '@babylonjs/core';
+import { AssetRegistry } from '../core/AssetRegistry';
 
 export class RealisticWeapons3D {
   public readonly root: TransformNode;
-  private readonly weaponNodes: (TransformNode | null)[] = [null, null, null];
+  private readonly slots: TransformNode[] = [];
+  private readonly registry: AssetRegistry;
 
   constructor(private readonly scene: Scene) {
     this.root = new TransformNode('detailedWeaponHolder', scene);
-    this.loadAllWeapons();
-  }
+    this.registry = new AssetRegistry(scene);
 
-  private async loadAllWeapons(): Promise<void> {
-    const files = [
-      'weapons_mpt_76_rifle.glb',
-      'weapons_mp5_smg.glb',
-      'weapons_jng90_sniper_rifle.glb'
+    const fallbackMat = new PBRMaterial('wFallbackPBR', scene);
+    fallbackMat.albedoColor = new Color3(0.1, 0.11, 0.12);
+    fallbackMat.metallic = 0.85;
+    fallbackMat.roughness = 0.3;
+
+    const specs = [
+      { file: 'weapons_mpt_76_rifle.glb', len: 0.86 },
+      { file: 'weapons_mp5_smg.glb', len: 0.62 },
+      { file: 'weapons_jng90_sniper_rifle.glb', len: 1.12 }
     ];
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files.at(i)!;
-      for (const base of ['./models/', './models/glg/']) {
-        try {
-          const res = await SceneLoader.ImportMeshAsync('', base, file, this.scene);
-          const model = res.meshes.at(0);
-          if (!model) continue;
+    specs.forEach((spec, idx) => {
+      const slotNode = new TransformNode(`weaponSlot_${idx}`, scene);
+      slotNode.parent = this.root;
+      slotNode.setEnabled(idx === 0);
+      this.slots.push(slotNode);
 
-          model.parent = this.root;
-          model.position = Vector3.Zero();
-          model.rotationQuaternion = null;
-          // Namluyu tam ileri (+Z) yönüne çevir
-          model.rotation.x = -Math.PI / 2;
-          model.rotation.y = -Math.PI / 2;
+      // Yükleme tamamlanana kadar veya hata durumunda aktif kalan placeholder
+      const placeholder = MeshBuilder.CreateBox(`wPlaceholder_${idx}`, { width: 0.05, height: 0.09, depth: spec.len }, scene);
+      placeholder.parent = slotNode;
+      placeholder.position.z = spec.len * 0.35;
+      placeholder.material = fallbackMat;
+      placeholder.isPickable = false;
 
-          model.computeWorldMatrix(true);
-          const b = model.getHierarchyBoundingVectors(true);
-          const maxLen = Math.max(0.1, b.max.x - b.min.x, b.max.z - b.min.z);
-          const targetLen = i === 2 ? 1.15 : i === 1 ? 0.62 : 0.88;
-          const s = targetLen / maxLen;
-          model.scaling = new Vector3(s, s, s);
+      this.attachWeaponGlb(slotNode, placeholder, spec.file, spec.len);
+    });
+  }
 
-          res.meshes.forEach((m) => (m.isPickable = false));
-          model.setEnabled(i === 0);
-          this.weaponNodes[i] = model;
-          break;
-        } catch {}
-      }
-    }
+  private async attachWeaponGlb(slotNode: TransformNode, placeholder: TransformNode, file: string, len: number): Promise<void> {
+    const tpl = await this.registry.getTemplate(file, len, false);
+    if (!tpl) return;
+
+    const clone = tpl.root.clone(`vis_${file}`, slotNode);
+    if (!clone) return;
+    clone.setEnabled(true);
+    clone.rotationQuaternion = null;
+    clone.rotation.set(0, 0, 0);
+    clone.position = new Vector3(0, 0, len * 0.3);
+    clone.scaling = new Vector3(tpl.scaleFactor, tpl.scaleFactor, tpl.scaleFactor);
+    clone.getChildMeshes().forEach((m) => {
+      m.isVisible = true;
+      m.isPickable = false;
+    });
+    placeholder.dispose();
   }
 
   public setActiveWeapon(idx: number): void {
-    this.weaponNodes.forEach((node, i) => node?.setEnabled(i === idx));
+    this.slots.forEach((s, i) => s.setEnabled(i === idx));
   }
 }
