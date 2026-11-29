@@ -29,10 +29,10 @@ export interface LootDrop {
 
 export const MARMARA_REGIONS: RegionInfo[] = [
   { city: 'İstanbul', district: 'Sultanahmet', x: -1800, z: -200 },
-  { city: 'İstanbul', district: 'Taksim - Beşiktaş', x: -1750, z: 150 },
-  { city: 'İstanbul', district: 'Maslak', x: -1720, z: 450 },
+  { city: 'İstanbul', district: 'Taksim - Beşiktaş', x: -1750, z: 185 },
+  { city: 'İstanbul', district: 'Maslak', x: -1720, z: 495 },
   { city: 'İstanbul', district: 'Kadıköy', x: -1600, z: -180 },
-  { city: 'İstanbul', district: 'Üsküdar', x: -1620, z: 80 },
+  { city: 'İstanbul', district: 'Üsküdar', x: -1610, z: 45 },
   { city: 'Kocaeli', district: 'Gebze - Darıca', x: -1050, z: -280 },
   { city: 'Kocaeli', district: 'Körfez - İzmit', x: -550, z: -220 },
   { city: 'Kocaeli', district: 'Gölcük', x: -600, z: -420 },
@@ -58,46 +58,36 @@ export class MarmaraWorld {
   constructor(private readonly scene: Scene) {
     this.terrainMat = new PBRMaterial('terrainPBR', this.scene);
     this.terrainMat.albedoTexture = this.createGrassSoilTexture();
-    this.terrainMat.roughness = 0.92;
+    this.terrainMat.roughness = 0.9;
     this.terrainMat.metallic = 0.0;
 
     this.createWaterBodies();
     this.buildBridgesAndHighways();
     this.buildEnterableBuildingsAndNature();
-            const nearBridge1 = Math.abs(bz - 115) < 42 && bx > -1760 && bx < -1560;
-        const nearBridge2 = Math.abs(bz - 420) < 42 && bx > -1760 && bx < -1560;
-        if (by < 0.3 || nearBridge1 || nearBridge2) continue;
-
   }
 
   private createGrassSoilTexture(): DynamicTexture {
     const tex = new DynamicTexture('grassTex', { width: 256, height: 256 }, this.scene, true);
     const ctx = tex.getContext();
-    ctx.fillStyle = '#364d2b';
+    ctx.fillStyle = '#365428';
     ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 2200; i++) {
       const x = (i * 53) % 256;
       const y = (i * 97) % 256;
-      ctx.fillStyle = i % 3 === 0 ? '#2b3e22' : i % 3 === 1 ? '#445e35' : '#4e4634';
+      ctx.fillStyle = i % 3 === 0 ? '#28401e' : i % 3 === 1 ? '#476b34' : '#524b36';
       ctx.fillRect(x, y, 3, 3);
     }
-    tex.uScale = 18;
-    tex.vScale = 18;
+    tex.uScale = 22;
+    tex.vScale = 22;
     tex.update();
     return tex;
   }
 
   public getHeightAt(x: number, z: number): number {
-    const onB1 = x >= -1720 && x <= -1615 && Math.abs(z - 115) < 8;
-    const onB2 = x >= -1720 && x <= -1615 && Math.abs(z - 420) < 8;
+    const onB1 = x >= -1725 && x <= -1610 && Math.abs(z - 115) < 8;
+    const onB2 = x >= -1725 && x <= -1610 && Math.abs(z - 420) < 8;
     if (onB1 || onB2) return 14.0;
-        const kDist = Math.hypot(x + 350, z + 480);
-    const dDist = Math.hypot(x - 1050, z + 380);
-    const mountain = Math.max(0, 135 - kDist * 0.28) + Math.max(0, 110 - dDist * 0.26);
-    const hills = (Math.sin(x * 0.0055) + Math.cos(z * 0.0055)) * 9;
-    return Math.max(0.2, hills + mountain);
-
 
     if (z > 620) return -3.5;
     if (x > -1690 && x < -1645 && z > -350 && z < 620) return -4.0;
@@ -105,20 +95,32 @@ export class MarmaraWorld {
     if (Math.hypot(x + 150, z + 360) < 90) return -2.5;
 
     const kDist = Math.hypot(x + 350, z + 480);
-    const mountain = Math.max(0, 75 - kDist * 0.24);
-    const hills = (Math.sin(x * 0.0045) + Math.cos(z * 0.0045)) * 6;
+    const dDist = Math.hypot(x - 1050, z + 380);
+    const mountain = Math.max(0, 135 - kDist * 0.28) + Math.max(0, 110 - dDist * 0.26);
+    const hills = (Math.sin(x * 0.0055) + Math.cos(z * 0.0055)) * 9;
     return Math.max(0.2, hills + mountain);
   }
-
   private createWaterBodies(): void {
     const sea = MeshBuilder.CreateGround('sea', { width: 5400, height: 3200, subdivisions: 2 }, this.scene);
     sea.position.y = -0.6;
     sea.isPickable = false;
 
+    const waveTex = new DynamicTexture('waterWaveTex', { width: 256, height: 256 }, this.scene, true);
+    const ctx = waveTex.getContext();
+    ctx.fillStyle = '#073b54';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 600; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#0d5373' : '#166d94';
+      ctx.fillRect((i * 37) % 256, (i * 83) % 256, 14, 2);
+    }
+    waveTex.uScale = 55;
+    waveTex.vScale = 55;
+    waveTex.update();
+
     const waterMat = new PBRMaterial('waterPBR', this.scene);
-    waterMat.albedoColor = new Color3(0.03, 0.18, 0.28);
-    waterMat.roughness = 0.14;
-    waterMat.metallic = 0.65;
+    waterMat.albedoTexture = waveTex;
+    waterMat.roughness = 0.12;
+    waterMat.metallic = 0.72;
     sea.material = waterMat;
   }
 
@@ -128,21 +130,21 @@ export class MarmaraWorld {
     roadMat.roughness = 0.82;
 
     const towerMat = new PBRMaterial('towerPBR', this.scene);
-    towerMat.albedoColor = new Color3(0.84, 0.85, 0.87);
-    towerMat.roughness = 0.4;
-    towerMat.metallic = 0.45;
+    towerMat.albedoColor = new Color3(0.86, 0.87, 0.9);
+    towerMat.roughness = 0.35;
+    towerMat.metallic = 0.55;
 
     const bridgeZs = new Array<number>(115, 420);
     bridgeZs.forEach((bz, idx) => {
-      const deck = MeshBuilder.CreateBox(`bDeck_${idx}`, { width: 112, height: 1.2, depth: 14 }, this.scene);
+      const deck = MeshBuilder.CreateBox(`bDeck_${idx}`, { width: 124, height: 1.2, depth: 14 }, this.scene);
       deck.position.set(-1667, 13.4, bz);
       deck.material = roadMat;
 
-      const t1 = MeshBuilder.CreateBox(`bT1_${idx}`, { width: 3.2, height: 46, depth: 15 }, this.scene);
+      const t1 = MeshBuilder.CreateBox(`bT1_${idx}`, { width: 3.2, height: 48, depth: 15 }, this.scene);
       t1.position.set(-1692, 22, bz);
       t1.material = towerMat;
 
-      const t2 = MeshBuilder.CreateBox(`bT2_${idx}`, { width: 3.2, height: 46, depth: 15 }, this.scene);
+      const t2 = MeshBuilder.CreateBox(`bT2_${idx}`, { width: 3.2, height: 48, depth: 15 }, this.scene);
       t2.position.set(-1642, 22, bz);
       t2.material = towerMat;
 
@@ -150,16 +152,16 @@ export class MarmaraWorld {
         `cab1_${idx}`,
         {
           points: [
-            new Vector3(-1722, 14, bz - 6),
-            new Vector3(-1692, 44, bz - 6),
+            new Vector3(-1728, 14, bz - 6),
+            new Vector3(-1692, 45, bz - 6),
             new Vector3(-1667, 17, bz - 6),
-            new Vector3(-1642, 44, bz - 6),
-            new Vector3(-1612, 14, bz - 6)
+            new Vector3(-1642, 45, bz - 6),
+            new Vector3(-1606, 14, bz - 6)
           ]
         },
         this.scene
       );
-      cable1.color = new Color3(0.8, 0.82, 0.85);
+      cable1.color = new Color3(0.85, 0.88, 0.92);
     });
 
     for (let i = 0; i < MARMARA_REGIONS.length - 1; i++) {
@@ -300,7 +302,10 @@ export class MarmaraWorld {
         const bx = reg.x + ((i % 3) - 1) * 32;
         const bz = reg.z + (Math.floor(i / 3) - 1) * 32;
         const by = this.getHeightAt(bx, bz);
-        if (by < 0) continue;
+
+        const nearBridge1 = Math.abs(bz - 115) < 48 && bx > -1770 && bx < -1550;
+        const nearBridge2 = Math.abs(bz - 420) < 48 && bx > -1770 && bx < -1550;
+        if (by < 0.3 || nearBridge1 || nearBridge2) continue;
 
         const w = 12;
         const h = reg.city === 'İstanbul' ? 11 : 6.2;
@@ -334,13 +339,6 @@ export class MarmaraWorld {
       }
     });
 
-    const baseRock = MeshBuilder.CreateSphere('bRock', { diameter: 2.6, segments: 6 }, this.scene);
-    const rockMat = new PBRMaterial('rockPBR', this.scene);
-    rockMat.albedoColor = new Color3(0.42, 0.41, 0.39);
-    rockMat.roughness = 0.92;
-    baseRock.material = rockMat;
-    baseRock.isVisible = false;
-
     const baseTrunk = MeshBuilder.CreateCylinder('bTrunk', { diameter: 0.65, height: 3.4, tessellation: 8 }, this.scene);
     const trunkMat = new PBRMaterial('trunkPBR', this.scene);
     trunkMat.albedoColor = new Color3(0.28, 0.18, 0.1);
@@ -350,16 +348,16 @@ export class MarmaraWorld {
 
     const baseCrown = MeshBuilder.CreateSphere('bCrown', { diameter: 5.2, segments: 8 }, this.scene);
     const treeMat = new PBRMaterial('treePBR', this.scene);
-    treeMat.albedoColor = new Color3(0.11, 0.26, 0.12);
+    treeMat.albedoColor = new Color3(0.11, 0.28, 0.12);
     treeMat.roughness = 0.85;
     baseCrown.material = treeMat;
     baseCrown.isVisible = false;
 
-    for (let i = 0; i < 450; i++) {
-      const tx = -450 + ((i * 73) % 1950);
+    for (let i = 0; i < 650; i++) {
+      const tx = -1880 + ((i * 83) % 3350);
       const tz = -550 + ((i * 137) % 1050);
       const ty = this.getHeightAt(tx, tz);
-      if (ty < 0.3) continue;
+      if (ty < 0.35 || ty > 65) continue;
 
       const tInst = baseTrunk.createInstance(`tr_${i}`);
       tInst.position.set(tx, ty + 1.7, tz);
@@ -368,13 +366,6 @@ export class MarmaraWorld {
       const cInst = baseCrown.createInstance(`cr_${i}`);
       cInst.position.set(tx, ty + 5.2, tz);
       cInst.isPickable = false;
-
-      if (i % 4 === 0) {
-        const rInst = baseRock.createInstance(`rk_${i}`);
-        rInst.position.set(tx + 3, ty + 0.6, tz + 2);
-        rInst.scaling.set(1.3, 0.7, 1.1);
-        rInst.isPickable = false;
-      }
     }
   }
 
