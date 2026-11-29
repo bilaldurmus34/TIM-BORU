@@ -86,6 +86,9 @@ export class BaseScene {
   private onHitmarker?: (dmg: number, isHead: boolean) => void;
 
   constructor(
+      private readonly droneSonar = new TacticalDroneAndSonar(this.scene);
+  private readonly doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
+
     engine: Engine | WebGPUEngine,
     input: InputManager,
     isMobile: boolean,
@@ -142,6 +145,12 @@ export class BaseScene {
   }
   private bindKeys(radio: RadioAndKillstreak): void {
     window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
+        const count = this.droneSonar.triggerReconScan(this.playerRoot.position, this.enemies.bots.map((b) => b.root.position));
+        if (count >= 0) radio.showMessage(`🛸 İHA Taraması: 260m içinde ${count} rakip tespit edildi!`, '#38bdf8');
+        else radio.showMessage(`⏳ İHA Hazırlanıyor (${this.droneSonar.getCooldownSec()} sn)`, '#94a3b8');
+      }
+
       if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
       if (e.code === 'KeyX' && this.dropSystem.phase === 'landed') {
         const cam = this.cameraRig.getCamera();
