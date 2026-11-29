@@ -4,7 +4,8 @@ import {
   DynamicTexture,
   Mesh,
   MeshBuilder,
-  PBRMaterial,
+  PBRMaterial,private readonly chunks = new
+    private lastChunkKey = '';
   Scene,
   StandardMaterial,
   Vector3,
@@ -188,9 +189,13 @@ export class MarmaraWorld {
     tex.update();
     return tex;
   }
-  public updateChunks(playerPos: Vector3, viewRadius: number): void {
+    public updateChunks(playerPos: Vector3, viewRadius: number): void {
     const cx = Math.floor(playerPos.x / this.chunkSize);
     const cz = Math.floor(playerPos.z / this.chunkSize);
+    const currentKey = `${cx}_${cz}`;
+    if (currentKey === this.lastChunkKey) return;
+    this.lastChunkKey = currentKey;
+
     const range = Math.ceil(viewRadius / this.chunkSize);
     const activeKeys = new Set<string>();
 
@@ -211,6 +216,7 @@ export class MarmaraWorld {
       }
     }
   }
+
 
   private createChunk(gx: number, gz: number, key: string): void {
     const wx0 = gx * this.chunkSize;
