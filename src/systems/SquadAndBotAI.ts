@@ -1,5 +1,7 @@
-import { Color3, MeshBuilder, PBRMaterial, Scene, TransformNode, Vector3 } from '@babylonjs/core';
+import { MeshBuilder, Scene, SceneLoader, TransformNode, Vector3 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 import { MarmaraWorld } from '../world/MarmaraWorld';
+import { Color3 } from '@babylonjs/core';
 
 export class SquadAndBotAI {
   public readonly allyRoot: TransformNode;
@@ -8,20 +10,28 @@ export class SquadAndBotAI {
   constructor(private readonly scene: Scene, private readonly world: MarmaraWorld) {
     this.allyRoot = new TransformNode('allySquadRoot', scene);
     this.allyRoot.position.set(-1596, 1, -176);
+    this.loadAllyModel();
+  }
 
-    const allyMat = new PBRMaterial('allyPBR', scene);
-    allyMat.albedoColor = new Color3(0.16, 0.36, 0.54);
-    allyMat.roughness = 0.7;
-
-    const body = MeshBuilder.CreateCylinder('allyBody', { diameterTop: 0.46, diameterBottom: 0.36, height: 1.4, tessellation: 12 }, scene);
-    body.parent = this.allyRoot;
-    body.position.y = 0.75;
-    body.material = allyMat;
-
-    const head = MeshBuilder.CreateSphere('allyHead', { diameter: 0.3 }, scene);
-    head.parent = this.allyRoot;
-    head.position.y = 1.62;
-    head.material = allyMat;
+  private async loadAllyModel(): Promise<void> {
+    try {
+      const res = await SceneLoader.ImportMeshAsync(
+        '',
+        './models/',
+        'Soldier by KolosStudios - XT8jgwSesV.glb',
+        this.scene
+      );
+      const model = res.meshes.at(0);
+      if (!model) return;
+      model.parent = this.allyRoot;
+      model.position = Vector3.Zero();
+      model.rotationQuaternion = null;
+      model.computeWorldMatrix(true);
+      const b = model.getHierarchyBoundingVectors(true);
+      const s = 1.8 / Math.max(0.1, b.max.y - b.min.y);
+      model.scaling = new Vector3(s, s, s);
+      res.meshes.forEach((m) => (m.isPickable = false));
+    } catch {}
   }
 
   public update(
@@ -34,7 +44,6 @@ export class SquadAndBotAI {
     this.allyRoot.setEnabled(isLanded);
     if (!isLanded) return;
 
-    // Oyuncuyu 4 metre geriden takip et
     const targetFollow = playerPos.add(new Vector3(-3.2, 0, -2.5));
     const diff = targetFollow.subtract(this.allyRoot.position);
     diff.y = 0;
@@ -46,7 +55,6 @@ export class SquadAndBotAI {
     }
     this.allyRoot.position.y = Math.max(0.2, this.world.getHeightAt(this.allyRoot.position.x, this.allyRoot.position.z));
 
-    // Yakındaki düşmana ateş desteği ver
     if (nearestEnemyPos && Vector3.Distance(this.allyRoot.position, nearestEnemyPos) < 75) {
       this.fireTimer += dt;
       if (this.fireTimer >= 1.4) {
