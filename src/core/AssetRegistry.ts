@@ -127,6 +127,10 @@ export class AssetRegistry {
     });
     return created;
   }
+  public getAuditSummary(): { loaded: number; failed: number } {
+    const loaded = this.cache.size;
+    return { loaded, failed: Math.max(0, 50 - loaded) };
+  }
 
   public disposeAll(): void {
     for (const tpl of this.cache.values()) {
