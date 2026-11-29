@@ -71,6 +71,7 @@ export class BaseScene {
   private readonly ballistics: AdvancedBallistics;
   private readonly allySquad: SquadAndBotAI;
   private readonly droneSonar: TacticalDroneAndSonar;
+    private readonly reviveSys = new KnockdownAndRevive();
   private readonly feedback: CombatFeedback;
   private readonly shellFx: FootstepAndShellFx;
   private readonly enemies: EnemySquadSystem;
