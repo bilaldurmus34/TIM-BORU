@@ -43,7 +43,6 @@ export class DynamicGlbWorldLoader {
         root.computeWorldMatrix(true);
         const b = root.getHierarchyBoundingVectors(true);
         const s = cfg.height / Math.max(0.1, b.max.y - b.min.y);
-        const yOffset = -b.min.y * s;
 
         const meshes = res.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
         meshes.forEach((m) => { m.isVisible = false; m.isPickable = false; });
@@ -56,7 +55,7 @@ export class DynamicGlbWorldLoader {
 
           meshes.forEach((tm, mIdx) => {
             const inst = tm.createInstance(`${cfg.file}_${i}_${mIdx}`);
-            inst.position.set(tx, ty + yOffset, tz);
+            inst.position.set(tx, ty, tz);
             inst.rotation.x = -Math.PI / 2;
             inst.rotation.z = (i * 0.85) % Math.PI;
             inst.scaling.set(s, s, s);
@@ -79,7 +78,7 @@ export class DynamicGlbWorldLoader {
     ];
 
     const loadTemplates = async (list: { file: string; targetH: number }[]) => {
-      const out: { meshes: Mesh[]; scale: number; yOffset: number; name: string }[] = [];
+      const out: { meshes: Mesh[]; scale: number }[] = [];
       for (const item of list) {
         try {
           const res = await SceneLoader.ImportMeshAsync('', this.baseUrl, item.file, this.scene);
@@ -90,11 +89,10 @@ export class DynamicGlbWorldLoader {
           root.computeWorldMatrix(true);
           const b = root.getHierarchyBoundingVectors(true);
           const s = item.targetH / Math.max(0.1, b.max.y - b.min.y);
-          const yOffset = -b.min.y * s;
 
           const meshes = res.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
           meshes.forEach((m) => { m.isVisible = false; m.isPickable = false; });
-          out.push({ meshes, scale: s, yOffset, name: item.file });
+          out.push({ meshes, scale: s });
         } catch {}
       }
       return out;
@@ -117,7 +115,7 @@ export class DynamicGlbWorldLoader {
         const tpl = pool.at((i + rIdx) % pool.length)!;
         tpl.meshes.forEach((tm, mIdx) => {
           const inst = tm.createInstance(`glbBld_${rIdx}_${i}_${mIdx}`);
-          inst.position.set(bx, by + tpl.yOffset, bz);
+          inst.position.set(bx, by, bz);
           inst.rotation.x = -Math.PI / 2;
           inst.rotation.z = (i % 4) * (Math.PI / 2);
           inst.scaling.set(tpl.scale, tpl.scale, tpl.scale);
@@ -146,7 +144,6 @@ export class DynamicGlbWorldLoader {
         tpl.computeWorldMatrix(true);
         const b = tpl.getHierarchyBoundingVectors(true);
         const s = v.len / Math.max(0.1, b.max.z - b.min.z, b.max.x - b.min.x);
-        const yOffset = -b.min.y * s;
 
         res.meshes.forEach((m) => (m.isPickable = false));
         tpl.setEnabled(false);
@@ -160,7 +157,7 @@ export class DynamicGlbWorldLoader {
         clone.scaling = new Vector3(s, s, s);
         const px = reg.x + 16;
         const pz = reg.z + 12;
-        clone.position.set(px, Math.max(0.3, this.world.getHeightAt(px, pz)) + yOffset, pz);
+        clone.position.set(px, Math.max(0.3, this.world.getHeightAt(px, pz)), pz);
       } catch {}
     }
   }
