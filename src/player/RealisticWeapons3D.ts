@@ -6,7 +6,7 @@ export class RealisticWeapons3D {
   private readonly slots: TransformNode[] = [];
   private readonly registry: AssetRegistry;
 
-  constructor(private readonly scene: Scene) {
+  constructor(scene: Scene) {
     this.root = new TransformNode('detailedWeaponHolder', scene);
     this.registry = new AssetRegistry(scene);
 
@@ -27,7 +27,6 @@ export class RealisticWeapons3D {
       slotNode.setEnabled(idx === 0);
       this.slots.push(slotNode);
 
-      // Yükleme tamamlanana kadar veya hata durumunda aktif kalan placeholder
       const placeholder = MeshBuilder.CreateBox(`wPlaceholder_${idx}`, { width: 0.05, height: 0.09, depth: spec.len }, scene);
       placeholder.parent = slotNode;
       placeholder.position.z = spec.len * 0.35;
