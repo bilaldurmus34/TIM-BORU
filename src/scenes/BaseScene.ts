@@ -1,4 +1,5 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
+import { IstanbulArchitecture } from '../world/IstanbulArchitecture';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
@@ -27,6 +28,7 @@ import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
 import { TacticalMapPingsAndClock } from '../ui/TacticalMapPingsAndClock';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
+new IstanbulArchitecture(this.scene, this.world);
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
 import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
