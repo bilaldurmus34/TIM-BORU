@@ -6,6 +6,7 @@ import { BaseScene } from './scenes/BaseScene';
 import { InputManager } from './systems/InputManager';
 import { RadioAndKillstreak } from './systems/RadioAndKillstreak';
 import { InventoryModal } from './ui/InventoryModal';
+import { KillFeedAndEmotes } from './ui/KillFeedAndEmotes';
 import { MainMenu } from './ui/MainMenu';
 import { MatchSummaryOverlay } from './ui/MatchSummaryOverlay';
 import { MobileControls } from './ui/MobileControls';
@@ -25,6 +26,7 @@ async function bootstrap(): Promise<void> {
   const inputManager = new InputManager(canvas);
   const overlays = new TacticalOverlays(uiRoot);
   const radio = new RadioAndKillstreak(uiRoot);
+  const killFeed = new KillFeedAndEmotes(uiRoot);
   const summary = new MatchSummaryOverlay(uiRoot);
   new SettingsModal(uiRoot);
   new TacticalControlBar(uiRoot, platform === 'mobile');
@@ -37,6 +39,7 @@ async function bootstrap(): Promise<void> {
     inputManager,
     platform === 'mobile',
     radio,
+    killFeed,
     (mode) => hud?.setCameraLabel(mode),
     (telemetry) => {
       hud?.updateTelemetry(telemetry);
