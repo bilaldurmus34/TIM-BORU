@@ -139,12 +139,12 @@ export class SoldierModel {
     return pivot;
   }
 
-  private async tryLoadGlbHuman(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
+   private async tryLoadGlbHuman(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
       const res = await SceneLoader.ImportMeshAsync(
         '',
-        'https://githubusercontent.com',
-        'CesiumMan.glb',
+        'https://babylonjs.com',
+        'dummy3.babylon',
         this.scene
       );
       const glbRoot = res.meshes.at(0);
@@ -152,8 +152,7 @@ export class SoldierModel {
 
       this.bodyGroup.dispose();
       glbRoot.parent = this.root;
-      glbRoot.scaling = new Vector3(1.05, 1.05, 1.05);
-      glbRoot.rotation.y = Math.PI;
+      glbRoot.scaling = new Vector3(1.02, 1.02, 1.02);
 
       this.weaponRoot.parent = this.root;
       this.weaponRoot.position.set(0.22, 1.18, 0.34);
@@ -163,7 +162,7 @@ export class SoldierModel {
       this.riggedMeshes.forEach((m) => (m.isPickable = false));
       onLoaded?.(this.riggedMeshes);
     } catch {
-      // Çevrimdışıysa eklemli kamuflaj komando modeli aktif kalır
+      // Yedek eklemli model
     }
   }
 
