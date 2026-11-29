@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, MeshBuilder, PBRMaterial, Scene, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, PBRMaterial, Scene } from '@babylonjs/core';
 import { MARMARA_REGIONS, MarmaraWorld } from './MarmaraWorld';
 
 export class ContinuousHighwayNetwork {
@@ -12,12 +12,10 @@ export class ContinuousHighwayNetwork {
     ctx.fillStyle = '#1f2328';
     ctx.fillRect(0, 0, 256, 128);
 
-    // Kenar sarı çizgileri
     ctx.fillStyle = '#eab308';
     ctx.fillRect(0, 6, 256, 4);
     ctx.fillRect(0, 118, 256, 4);
 
-    // Orta kesikli beyaz şerit
     ctx.fillStyle = '#f8fafc';
     for (let x = 12; x < 240; x += 48) {
       ctx.fillRect(x, 62, 26, 4);
@@ -37,9 +35,15 @@ export class ContinuousHighwayNetwork {
     railMat.metallic = 0.85;
     railMat.roughness = 0.35;
 
-    // Avrupa Yakası, Anadolu Yakası ve Marmara Otoyolu kesintisiz bağlantıları
-    const routes: [number, number][] = [, // Sultanahmet -> Taksim, // Taksim -> Maslak, // Kadıköy -> Üsküdar, // Kadıköy -> Gebze, // Gebze -> İzmit, // İzmit -> Sapanca, // Sapanca -> Adapazarı, // Adapazarı -> Gölyaka
-      [13, 14] // Gölyaka -> Düzce
+    const routes: Array<[number, number]> = [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+      [13, 14]
     ];
 
     routes.forEach(([idxA, idxB], rIdx) => {
@@ -47,7 +51,7 @@ export class ContinuousHighwayNetwork {
       const b = MARMARA_REGIONS.at(idxB)!;
       const totalDist = Math.hypot(b.x - a.x, b.z - a.z);
       const steps = Math.max(12, Math.ceil(totalDist / 24));
-      const segLen = (totalDist / steps) + 1.8;
+      const segLen = totalDist / steps + 1.8;
       const rotY = -Math.atan2(b.z - a.z, b.x - a.x);
 
       for (let s = 0; s < steps; s++) {
