@@ -336,22 +336,27 @@ export class BaseScene {
         this.dropSystem.onLanded();
       }
     } else {
-      this.enemies.update(dt, this.playerRoot.position, (dmg) => {
+           this.enemies.update(dt, this.playerRoot.position, (dmg) => {
         const res = this.ballistics.absorbIncomingDamage(dmg, this.combat.armor);
         this.combat.armor = res.newArmor;
-        this.combat.health = Math.max(0, this.combat.health - res.hpDamage);
-      });
-
-      const nearBot = this.enemies.bots.at(0) ?? null;
-      this.allySquad.update(dt, this.playerRoot.position, true, nearBot ? nearBot.root.position : null, (dmg) => {
-        if (!nearBot) return;
-        const res = this.enemies.damageEnemy(`enemyBody_${nearBot.id}`, dmg);
-        if (res.eliminated && res.position) {
-          this.combat.kills++;
-          this.feedback.spawnDeathCrate(res.position);
-          this.killFeed.pushKill('Takım Arkadaşı', `Rakip #${nearBot.id}`, 'MPT-76', false);
+        const nextHp = this.combat.health - res.hpDamage;
+        if (nextHp <= 0 && this.reviveSys.tryTriggerKnockdown()) {
+          this.combat.health = 15;
+          this.stance = 'prone';
+        } else {
+          this.combat.health = Math.max(0, nextHp);
         }
       });
+
+      const revState = this.reviveSys.update(dt, this.playerRoot.position, this.allySquad.allyRoot.position, state.interactPressed);
+      if (revState.status === 'bled_out') this.combat.health = 0;
+      else if (revState.status === 'revived') {
+        this.combat.health = 50;
+        this.stance = 'stand';
+      } else if (revState.status === 'knocked') {
+        promptText = revState.prompt;
+      }
+
 
       if (state.crouchPressed) this.stance = this.stance === 'crouch' ? 'stand' : 'crouch';
       if (state.pronePressed) this.stance = this.stance === 'prone' ? 'stand' : 'prone';
