@@ -1,5 +1,7 @@
-(import { Mesh, Scene, SceneLoader } from '@babylonjs/core';import '@babylonjs/loaders/glTF';
+import { Mesh, Scene, SceneLoader } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 import { MARMARA_REGIONS, MarmaraWorld } from './MarmaraWorld';
+
 export class DynamicGlbWorldLoader {
   constructor(private readonly scene: Scene, private readonly world: MarmaraWorld) {
     this.loadAllModelsFromManifest();
@@ -41,7 +43,6 @@ export class DynamicGlbWorldLoader {
       });
       root.setEnabled(false);
 
-      // Model oranına göre akıllı sınıflandırma ve haritaya çoğaltma
       const isTallBuilding = height > width * 1.4 && height > depth * 1.4;
       const targetHeight = isTallBuilding ? 16 + (idx % 3) * 8 : 5.5 + (idx % 2) * 3;
       const scale = targetHeight / height;
