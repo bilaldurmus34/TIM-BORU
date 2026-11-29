@@ -1,7 +1,4 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
-import { ContinuousHighwayNetwork } from '../world/ContinuousHighwayNetwork';
-import { EnvironmentPropsAndTerrainDetail } from '../world/EnvironmentPropsAndTerrainDetail';
-import { RealisticTrafficAndVehicles } from '../world/RealisticTrafficAndVehicles';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
@@ -30,7 +27,9 @@ import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
 import { TacticalMapPingsAndClock } from '../ui/TacticalMapPingsAndClock';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
+import { ContinuousHighwayNetwork } from '../world/ContinuousHighwayNetwork';
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
+import { EnvironmentPropsAndTerrainDetail } from '../world/EnvironmentPropsAndTerrainDetail';
 import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { IstanbulArchitecture } from '../world/IstanbulArchitecture';
@@ -39,6 +38,7 @@ import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds'
 import { MarmaraWorld } from '../world/MarmaraWorld';
 import { MosqueWorshipAndAdhan } from '../world/MosqueWorshipAndAdhan';
 import { RealGlbWorldAssets } from '../world/RealGlbWorldAssets';
+import { RealisticTrafficAndVehicles } from '../world/RealisticTrafficAndVehicles';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
 
 export interface HudTelemetry {
@@ -71,6 +71,7 @@ export class BaseScene {
   private readonly doorsAndGlass: InteractiveDoorsAndGlass;
   private readonly traffic: SeaAndAirTraffic;
   private readonly livingWorld: LivingWorldTrafficAndBirds;
+  private readonly realTraffic: RealisticTrafficAndVehicles;
   private readonly airSupport: HelicopterAndAirSupport;
   private readonly voice: TurkishVoiceAnnouncer;
   public readonly combat: CombatAndVehicles;
@@ -136,10 +137,9 @@ export class BaseScene {
     new CityDetailsAndProps(this.scene, this.world);
     new IstanbulArchitecture(this.scene, this.world);
     new RealGlbWorldAssets(this.scene, this.world);
-        new ContinuousHighwayNetwork(this.scene, this.world);
+    new ContinuousHighwayNetwork(this.scene, this.world);
     new EnvironmentPropsAndTerrainDetail(this.scene, this.world);
-    const realTraffic = new RealisticTrafficAndVehicles(this.scene, this.world);
-
+    this.realTraffic = new RealisticTrafficAndVehicles(this.scene, this.world);
     this.mosqueSys = new MosqueWorshipAndAdhan(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
     this.livingWorld = new LivingWorldTrafficAndBirds(this.scene, this.world);
@@ -568,8 +568,7 @@ export class BaseScene {
     this.unrealGI.update(dt);
     this.traffic.update(dt);
     this.livingWorld.update(dt);
-        realTraffic.update(dt);
-
+    this.realTraffic.update(dt);
     this.shellFx.updateFootDust(dt, this.playerRoot.position, speedNow);
     this.soldier.update(dt, speedNow, scaleY, state.aimHeld);
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
