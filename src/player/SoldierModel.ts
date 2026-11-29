@@ -37,7 +37,7 @@ export class SoldierModel {
     this.weapons3D = new RealisticWeapons3D(scene);
     this.weaponRoot = this.weapons3D.root;
     this.weaponRoot.parent = this.root;
-    this.weaponRoot.position.set(0.24, 1.25, 0.32);
+    this.weaponRoot.position.set(0.16, 1.32, 0.24);
 
     this.muzzleFlash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.2 }, scene);
     this.muzzleFlash.parent = this.weaponRoot;
@@ -92,7 +92,7 @@ export class SoldierModel {
 
     if (isTps) {
       this.weaponRoot.parent = this.root;
-      this.weaponRoot.position.set(0.24, 1.25, 0.32);
+      this.weaponRoot.position.set(0.16, 1.32, 0.24);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
       this.weaponRoot.parent = camera;
