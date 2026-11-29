@@ -1,5 +1,4 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
-import { IstanbulArchitecture } from '../world/IstanbulArchitecture';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
@@ -28,13 +27,14 @@ import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
 import { TacticalMapPingsAndClock } from '../ui/TacticalMapPingsAndClock';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
-new IstanbulArchitecture(this.scene, this.world);
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
 import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
+import { IstanbulArchitecture } from '../world/IstanbulArchitecture';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds';
 import { MarmaraWorld } from '../world/MarmaraWorld';
+import { MosqueWorshipAndAdhan } from '../world/MosqueWorshipAndAdhan';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
 
 export interface HudTelemetry {
@@ -63,6 +63,7 @@ export class BaseScene {
   private readonly weather: DynamicWeatherAndTime;
   private readonly world: MarmaraWorld;
   private readonly landmarks: LandmarksAndProps;
+  private readonly mosqueSys: MosqueWorshipAndAdhan;
   private readonly doorsAndGlass: InteractiveDoorsAndGlass;
   private readonly traffic: SeaAndAirTraffic;
   private readonly livingWorld: LivingWorldTrafficAndBirds;
@@ -129,6 +130,8 @@ export class BaseScene {
     this.landmarks = new LandmarksAndProps(this.scene, this.world);
     this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
+    new IstanbulArchitecture(this.scene, this.world);
+    this.mosqueSys = new MosqueWorshipAndAdhan(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
     this.livingWorld = new LivingWorldTrafficAndBirds(this.scene, this.world);
     this.airSupport = new HelicopterAndAirSupport(this.scene, this.world);
@@ -172,12 +175,10 @@ export class BaseScene {
       if (e.code === 'KeyP' && this.dropSystem.phase === 'landed') {
         this.gadgets.deployPortableShield(this.playerRoot.position, this.cameraRig.getYaw());
         radio.showMessage('🛡️ Portatif Çelik Siper Kuruldu!', '#38bdf8');
-        this.voice.speak('Siper kuruldu.');
       }
       if (e.code === 'KeyL' && this.dropSystem.phase === 'landed') {
         this.pingClock.placeWorldPing(this.cameraRig.getCamera());
         radio.showMessage('📍 Hedef Noktası İşaretlendi!', '#22c55e');
-        this.voice.speak('Hedef işaretlendi.');
       }
       if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
         const count = this.droneSonar.triggerReconScan(
@@ -215,7 +216,6 @@ export class BaseScene {
         radio.callAirstrike(this.scene, this.cameraRig.getCamera(), this.combat.kills, (pos) => {
           this.triggerExplosionAt(pos, 16);
         });
-        this.voice.speak('SİHA hava desteği çağrıldı.');
       }
       if (e.code === 'Digit4' && this.consumables.usePainkiller()) radio.showMessage('💊 Ağrı Kesici (+60 Enerji)', '#fb923c');
       if (e.code === 'Digit5' && this.consumables.useEnergyDrink()) radio.showMessage('⚡ Enerji İçeceği (+40 Enerji)', '#fb923c');
@@ -244,7 +244,6 @@ export class BaseScene {
           this.combat.kills++;
           this.feedback.spawnDeathCrate(res.position);
           this.killFeed.pushKill('Sen', `Rakip #${bot.id}`, 'Patlayıcı', false);
-          this.voice.speak('Düşman etkisiz hale getirildi!');
         }
       }
     }
@@ -257,6 +256,7 @@ export class BaseScene {
 
   public selectWeaponSlot(idx: number): void {
     this.combat.weaponIndex = idx;
+    this.soldier.weapons3D.setActiveWeapon(idx);
     this.combat.ammoInMag = this.combat.getCurrentWeapon().magSize + this.attachments.getBonusMagSize();
   }
 
@@ -356,6 +356,13 @@ export class BaseScene {
         this.voice.speak('Bölgeye iniş yapıldı. Dikkatli ol!');
       }
     } else {
+      const prayer = this.mosqueSys.update(dt, this.playerRoot.position, this.soldier.root);
+      if (prayer.finished) {
+        this.consumables.energy = 100;
+        this.combat.health = Math.min(100, this.combat.health + 35);
+        this.voice.speak('Allah kabul etsin! Moral ve enerji yenilendi.');
+      }
+
       this.enemies.update(dt, this.playerRoot.position, (dmg) => {
         const res = this.ballistics.absorbIncomingDamage(dmg, this.combat.armor);
         this.combat.armor = res.newArmor;
@@ -374,7 +381,6 @@ export class BaseScene {
       else if (revState.status === 'revived') {
         this.combat.health = 50;
         this.stance = 'stand';
-        this.voice.speak('Takım arkadaşın seni ayağa kaldırdı!');
       } else if (revState.status === 'knocked') {
         promptText = revState.prompt;
       }
@@ -398,6 +404,7 @@ export class BaseScene {
       const canFire =
         state.fireHeld &&
         !inAnyVehicle &&
+        !prayer.praying &&
         (this.attachments.fireMode === 'OTOMATİK' || !this.singleShotLock);
 
       if (canFire) {
@@ -437,6 +444,7 @@ export class BaseScene {
         }
       }
       if (state.reloadPressed) this.combat.reload();
+      const nearMosque = Vector3.Distance(this.playerRoot.position, new Vector3(-1825, this.playerRoot.position.y, -165)) < 26;
       const heli = this.airSupport.choppers.find((h) => Vector3.Distance(h.root.position, this.playerRoot.position) < 5.5);
       const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
       const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
@@ -459,6 +467,9 @@ export class BaseScene {
           this.combat.mountedVehicle = null;
           this.soldier.root.setEnabled(true);
         }
+      } else if (nearMosque) {
+        promptText = '[F] Sultanahmet Camii • Cemaatle Namaz Kıl (+100 Enerji)';
+        if (state.interactPressed) this.mosqueSys.startPrayer();
       } else if (nearAirdrop) {
         promptText = '[F] Yardım Sandığını Aç (JNG-90 Bora + Zırh)';
         if (state.interactPressed && this.tactical.collectAirdrop()) {
@@ -466,7 +477,6 @@ export class BaseScene {
           this.combat.armor = 100;
           this.combat.health = 100;
           this.combat.reserveAmmo += 60;
-          this.voice.speak('Yardım sandığı alındı!');
         }
       } else if (nearDoor) {
         promptText = '[F] Kapıyı Aç / Kapat';
@@ -485,7 +495,6 @@ export class BaseScene {
         if (state.interactPressed) {
           this.airSupport.activeChopper = heli;
           this.soldier.root.setEnabled(false);
-          this.voice.speak('Helikopter kalkışa hazır!');
         }
       } else if (veh) {
         promptText = `[F] ${veh.name} Bin`;
