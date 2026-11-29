@@ -90,11 +90,12 @@ export class MainMenu {
       });
     });
 
-    const startBtn = this.container.querySelector('#btn-start-match') as HTMLButtonElement;
-    startBtn.addEventListener('click', () => {
+            const startBtn = this.container.querySelector('#btn-start-match') as HTMLButtonElement;
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const mode = (this.container.querySelector('#br-mode-select') as HTMLSelectElement).value;
-      this.hide();
       onStartGame({ mode, camoHex: '#3d4f38', serverUrl: '' });
+      setTimeout(() => this.hide(), 10);
     });
   }
 
@@ -102,8 +103,10 @@ export class MainMenu {
     this.container.style.display = 'none';
     this.container.remove();
     const canvas = document.getElementById('renderCanvas') as HTMLCanvasElement | null;
-    canvas?.focus();
-    canvas?.requestPointerLock?.();
+    if (canvas) {
+      canvas.focus();
+      try { canvas.requestPointerLock(); } catch {}
+    }
   }
 
   public show(): void {
