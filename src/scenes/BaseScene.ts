@@ -1,9 +1,9 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
-import { KnockdownAndRevive } from '../systems/KnockdownAndRevive';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
 import { SettingsStore } from '../core/SettingsStore';
+import { TurkishVoiceAnnouncer } from '../core/TurkishVoiceAnnouncer';
 import { UltraHdShaders } from '../core/UltraHdShaders';
 import { UnrealLightingAndGI } from '../core/UnrealLightingAndGI';
 import { SoldierModel } from '../player/SoldierModel';
@@ -15,6 +15,7 @@ import { DropPhase, DropSystem } from '../systems/DropSystem';
 import { EnemySquadSystem } from '../systems/EnemySquadSystem';
 import { FootstepAndShellFx } from '../systems/FootstepAndShellFx';
 import { InputManager } from '../systems/InputManager';
+import { KnockdownAndRevive } from '../systems/KnockdownAndRevive';
 import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
 import { SquadAndBotAI } from '../systems/SquadAndBotAI';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
@@ -30,6 +31,7 @@ import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
 import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
+import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
 
@@ -61,7 +63,9 @@ export class BaseScene {
   private readonly landmarks: LandmarksAndProps;
   private readonly doorsAndGlass: InteractiveDoorsAndGlass;
   private readonly traffic: SeaAndAirTraffic;
+  private readonly livingWorld: LivingWorldTrafficAndBirds;
   private readonly airSupport: HelicopterAndAirSupport;
+  private readonly voice: TurkishVoiceAnnouncer;
   public readonly combat: CombatAndVehicles;
   public readonly attachments: WeaponAttachments;
   public readonly consumables: SurvivalConsumables;
@@ -71,7 +75,7 @@ export class BaseScene {
   private readonly ballistics: AdvancedBallistics;
   private readonly allySquad: SquadAndBotAI;
   private readonly droneSonar: TacticalDroneAndSonar;
-    private readonly reviveSys = new KnockdownAndRevive();
+  private readonly reviveSys: KnockdownAndRevive;
   private readonly feedback: CombatFeedback;
   private readonly shellFx: FootstepAndShellFx;
   private readonly enemies: EnemySquadSystem;
@@ -117,12 +121,14 @@ export class BaseScene {
     this.unrealGI = new UnrealLightingAndGI(this.scene);
     this.weather = new DynamicWeatherAndTime(this.scene, this.atmosphere.sunLight);
     this.perf = new PerformanceManager(engine, this.scene, isMobile);
+    this.voice = new TurkishVoiceAnnouncer();
 
     this.world = new MarmaraWorld(this.scene);
     this.landmarks = new LandmarksAndProps(this.scene, this.world);
     this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
+    this.livingWorld = new LivingWorldTrafficAndBirds(this.scene, this.world);
     this.airSupport = new HelicopterAndAirSupport(this.scene, this.world);
 
     this.combat = new CombatAndVehicles(this.scene, this.world);
@@ -134,6 +140,7 @@ export class BaseScene {
     this.ballistics = new AdvancedBallistics();
     this.allySquad = new SquadAndBotAI(this.scene, this.world);
     this.droneSonar = new TacticalDroneAndSonar(this.scene);
+    this.reviveSys = new KnockdownAndRevive();
     this.feedback = new CombatFeedback(this.scene);
     this.shellFx = new FootstepAndShellFx(this.scene);
     this.enemies = new EnemySquadSystem(this.scene, this.world);
@@ -158,22 +165,29 @@ export class BaseScene {
       if (e.code === 'KeyZ' && this.dropSystem.phase === 'landed') {
         this.gadgets.plantProximityMine(this.playerRoot.position);
         radio.showMessage('💣 Yakınlık Mayını Döşendi!', '#ef4444');
+        this.voice.speak('Yakınlık mayını yerleştirildi.');
       }
       if (e.code === 'KeyP' && this.dropSystem.phase === 'landed') {
         this.gadgets.deployPortableShield(this.playerRoot.position, this.cameraRig.getYaw());
         radio.showMessage('🛡️ Portatif Çelik Siper Kuruldu!', '#38bdf8');
+        this.voice.speak('Siper kuruldu.');
       }
       if (e.code === 'KeyL' && this.dropSystem.phase === 'landed') {
         this.pingClock.placeWorldPing(this.cameraRig.getCamera());
         radio.showMessage('📍 Hedef Noktası İşaretlendi!', '#22c55e');
+        this.voice.speak('Hedef işaretlendi.');
       }
       if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
         const count = this.droneSonar.triggerReconScan(
           this.playerRoot.position,
           this.enemies.bots.map((b) => b.root.position)
         );
-        if (count >= 0) radio.showMessage(`🛸 İHA: 260m içinde ${count} rakip tespit edildi!`, '#38bdf8');
-        else radio.showMessage(`⏳ İHA Hazırlanıyor (${this.droneSonar.getCooldownSec()} sn)`, '#94a3b8');
+        if (count >= 0) {
+          radio.showMessage(`🛸 İHA: 260m içinde ${count} rakip tespit edildi!`, '#38bdf8');
+          this.voice.speak(`Keşif uçağı ${count} düşman tespit etti.`);
+        } else {
+          radio.showMessage(`⏳ İHA Hazırlanıyor (${this.droneSonar.getCooldownSec()} sn)`, '#94a3b8');
+        }
       }
       if (e.code === 'KeyX' && this.dropSystem.phase === 'landed') {
         const cam = this.cameraRig.getCamera();
@@ -199,6 +213,7 @@ export class BaseScene {
         radio.callAirstrike(this.scene, this.cameraRig.getCamera(), this.combat.kills, (pos) => {
           this.triggerExplosionAt(pos, 16);
         });
+        this.voice.speak('SİHA hava desteği çağrıldı.');
       }
       if (e.code === 'Digit4' && this.consumables.usePainkiller()) radio.showMessage('💊 Ağrı Kesici (+60 Enerji)', '#fb923c');
       if (e.code === 'Digit5' && this.consumables.useEnergyDrink()) radio.showMessage('⚡ Enerji İçeceği (+40 Enerji)', '#fb923c');
@@ -227,6 +242,7 @@ export class BaseScene {
           this.combat.kills++;
           this.feedback.spawnDeathCrate(res.position);
           this.killFeed.pushKill('Sen', `Rakip #${bot.id}`, 'Patlayıcı', false);
+          this.voice.speak('Düşman etkisiz hale getirildi!');
         }
       }
     }
@@ -315,6 +331,7 @@ export class BaseScene {
       if (state.jumpPressed) {
         this.dropSystem.jumpFromPlane();
         this.soldier.root.setEnabled(true);
+        this.voice.speak('Paraşütle atlayış başladı!');
       }
     } else if (this.dropSystem.phase === 'parachute') {
       promptText = 'Paraşütle Süzülüyorsun (WASD)';
@@ -334,15 +351,17 @@ export class BaseScene {
         this.isGrounded = true;
         this.verticalVelocity = 0;
         this.dropSystem.onLanded();
+        this.voice.speak('Bölgeye iniş yapıldı. Dikkatli ol!');
       }
     } else {
-           this.enemies.update(dt, this.playerRoot.position, (dmg) => {
+      this.enemies.update(dt, this.playerRoot.position, (dmg) => {
         const res = this.ballistics.absorbIncomingDamage(dmg, this.combat.armor);
         this.combat.armor = res.newArmor;
         const nextHp = this.combat.health - res.hpDamage;
         if (nextHp <= 0 && this.reviveSys.tryTriggerKnockdown()) {
           this.combat.health = 15;
           this.stance = 'prone';
+          this.voice.speak('Yere yıkıldın! Takım arkadaşına yaklaş!');
         } else {
           this.combat.health = Math.max(0, nextHp);
         }
@@ -353,10 +372,21 @@ export class BaseScene {
       else if (revState.status === 'revived') {
         this.combat.health = 50;
         this.stance = 'stand';
+        this.voice.speak('Takım arkadaşın seni ayağa kaldırdı!');
       } else if (revState.status === 'knocked') {
         promptText = revState.prompt;
       }
 
+      const nearBot = this.enemies.bots.at(0) ?? null;
+      this.allySquad.update(dt, this.playerRoot.position, true, nearBot ? nearBot.root.position : null, (dmg) => {
+        if (!nearBot) return;
+        const res = this.enemies.damageEnemy(`enemyBody_${nearBot.id}`, dmg);
+        if (res.eliminated && res.position) {
+          this.combat.kills++;
+          this.feedback.spawnDeathCrate(res.position);
+          this.killFeed.pushKill('Takım Arkadaşı', `Rakip #${nearBot.id}`, 'MPT-76', false);
+        }
+      });
 
       if (state.crouchPressed) this.stance = this.stance === 'crouch' ? 'stand' : 'crouch';
       if (state.pronePressed) this.stance = this.stance === 'prone' ? 'stand' : 'prone';
@@ -392,6 +422,7 @@ export class BaseScene {
                 this.combat.kills++;
                 this.feedback.spawnDeathCrate(res.position);
                 this.killFeed.pushKill('Sen', 'Rakip Asker', this.combat.getCurrentWeapon().name, res.isHeadshot);
+                this.voice.speak(res.isHeadshot ? 'Tam kafadan! Düşman indirildi!' : 'Düşman indirildi!');
               }
             } else {
               this.shellFx.spawnBulletHole(this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18)));
@@ -433,6 +464,7 @@ export class BaseScene {
           this.combat.armor = 100;
           this.combat.health = 100;
           this.combat.reserveAmmo += 60;
+          this.voice.speak('Yardım sandığı alındı!');
         }
       } else if (nearDoor) {
         promptText = '[F] Kapıyı Aç / Kapat';
@@ -451,6 +483,7 @@ export class BaseScene {
         if (state.interactPressed) {
           this.airSupport.activeChopper = heli;
           this.soldier.root.setEnabled(false);
+          this.voice.speak('Helikopter kalkışa hazır!');
         }
       } else if (veh) {
         promptText = `[F] ${veh.name} Bin`;
@@ -514,6 +547,7 @@ export class BaseScene {
 
     this.unrealGI.update(dt);
     this.traffic.update(dt);
+    this.livingWorld.update(dt);
     this.shellFx.updateFootDust(dt, this.playerRoot.position, speedNow);
     this.soldier.update(dt, speedNow, scaleY, state.aimHeld);
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
