@@ -1,5 +1,4 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
-import { DynamicGlbWorldLoader } from '../world/DynamicGlbWorldLoader';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
@@ -18,6 +17,7 @@ import { FootstepAndShellFx } from '../systems/FootstepAndShellFx';
 import { InputManager } from '../systems/InputManager';
 import { KnockdownAndRevive } from '../systems/KnockdownAndRevive';
 import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
+import { ServerAuthorityContract } from '../systems/ServerAuthorityContract';
 import { SquadAndBotAI } from '../systems/SquadAndBotAI';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
 import { TacticalDroneAndSonar } from '../systems/TacticalDroneAndSonar';
@@ -29,10 +29,12 @@ import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
 import { TacticalMapPingsAndClock } from '../ui/TacticalMapPingsAndClock';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
 import { ContinuousHighwayNetwork } from '../world/ContinuousHighwayNetwork';
+import { DynamicGlbWorldLoader } from '../world/DynamicGlbWorldLoader';
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
 import { EnvironmentPropsAndTerrainDetail } from '../world/EnvironmentPropsAndTerrainDetail';
 import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
+import { InteractiveGlbLootSystem } from '../world/InteractiveGlbLootSystem';
 import { IstanbulArchitecture } from '../world/IstanbulArchitecture';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds';
@@ -69,6 +71,8 @@ export class BaseScene {
   private readonly landmarks: LandmarksAndProps;
   private readonly mosqueSys: MosqueWorshipAndAdhan;
   private readonly doorsAndGlass: InteractiveDoorsAndGlass;
+  private readonly glbLootSys: InteractiveGlbLootSystem;
+  private readonly authority: ServerAuthorityContract;
   private readonly traffic: SeaAndAirTraffic;
   private readonly livingWorld: LivingWorldTrafficAndBirds;
   private readonly realTraffic: RealisticTrafficAndVehicles;
@@ -130,6 +134,7 @@ export class BaseScene {
     this.weather = new DynamicWeatherAndTime(this.scene, this.atmosphere.sunLight);
     this.perf = new PerformanceManager(engine, this.scene, isMobile);
     this.voice = new TurkishVoiceAnnouncer();
+    this.authority = new ServerAuthorityContract();
 
     this.world = new MarmaraWorld(this.scene);
     this.landmarks = new LandmarksAndProps(this.scene, this.world);
@@ -137,6 +142,7 @@ export class BaseScene {
     new CityDetailsAndProps(this.scene, this.world);
     new IstanbulArchitecture(this.scene, this.world);
     new DynamicGlbWorldLoader(this.scene, this.world);
+    this.glbLootSys = new InteractiveGlbLootSystem(this.scene, this.world);
     new ContinuousHighwayNetwork(this.scene, this.world);
     new EnvironmentPropsAndTerrainDetail(this.scene, this.world);
     this.realTraffic = new RealisticTrafficAndVehicles(this.scene, this.world);
@@ -179,7 +185,6 @@ export class BaseScene {
       if (e.code === 'KeyZ' && this.dropSystem.phase === 'landed') {
         this.gadgets.plantProximityMine(this.playerRoot.position);
         radio.showMessage('💣 Yakınlık Mayını Döşendi!', '#ef4444');
-        this.voice.speak('Yakınlık mayını yerleştirildi.');
       }
       if (e.code === 'KeyP' && this.dropSystem.phase === 'landed') {
         this.gadgets.deployPortableShield(this.playerRoot.position, this.cameraRig.getYaw());
@@ -431,7 +436,7 @@ export class BaseScene {
               return;
             }
             const res = this.enemies.damageEnemy(hitName, dmg);
-            if (res.hit && res.position) {
+            if (res.hit && res.position && this.authority.validateHit(this.playerRoot.position, res.position, 450, dmg)) {
               const dist = Vector3.Distance(this.playerRoot.position, res.position);
               const scaledDmg = this.ballistics.calculateDistanceDamage(res.finalDamage, dist, this.combat.weaponIndex === 2);
               this.onHitmarker?.(scaledDmg, res.isHeadshot);
@@ -453,6 +458,7 @@ export class BaseScene {
         }
       }
       if (state.reloadPressed) this.combat.reload();
+      const glbLootPrompt = this.glbLootSys.getPrompt(this.playerRoot.position);
       const nearMosque = Vector3.Distance(this.playerRoot.position, new Vector3(-1825, this.playerRoot.position.y, -165)) < 26;
       const heli = this.airSupport.choppers.find((h) => Vector3.Distance(h.root.position, this.playerRoot.position) < 5.5);
       const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
@@ -475,6 +481,14 @@ export class BaseScene {
           this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
           this.combat.mountedVehicle = null;
           this.soldier.root.setEnabled(true);
+        }
+      } else if (glbLootPrompt) {
+        promptText = glbLootPrompt;
+        const picked = this.glbLootSys.collectNearby(this.playerRoot.position, state.interactPressed);
+        if (picked && this.authority.validateLoot(this.playerRoot.position, picked.position)) {
+          if (picked.type === 'heal') this.combat.health = Math.min(100, this.combat.health + picked.value);
+          else if (picked.type === 'armor') this.combat.armor = Math.min(100, this.combat.armor + picked.value);
+          else this.combat.reserveAmmo += picked.value;
         }
       } else if (nearMosque) {
         promptText = '[F] Sultanahmet Camii • Cemaatle Namaz Kıl (+100 Enerji)';
