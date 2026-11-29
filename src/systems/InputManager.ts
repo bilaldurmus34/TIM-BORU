@@ -46,6 +46,25 @@ export class InputManager {
     }
   }
 
+  public setVirtualMove(x: number, z: number): void {
+    this.virtualMoveX = x;
+    this.virtualMoveZ = z;
+  }
+
+  public addVirtualLook(dx: number, dy: number): void {
+    if (!this.enabled) return;
+    this.lookDeltaX += dx;
+    this.lookDeltaY += dy;
+  }
+
+  public setVirtualFire(val: boolean): void {
+    if (this.enabled) this.fireHeld = val;
+  }
+
+  public toggleVirtualAim(): void {
+    if (this.enabled) this.aimHeld = !this.aimHeld;
+  }
+
   public addLookDelta(dx: number, dy: number): void {
     if (!this.enabled) return;
     this.lookDeltaX += dx;
