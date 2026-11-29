@@ -35,20 +35,21 @@ export class ContinuousHighwayNetwork {
     railMat.metallic = 0.85;
     railMat.roughness = 0.35;
 
-    const routes: Array<[number, number]> = [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-      [13, 14]
-    ];
+    const routes = new Array<{ a: number; b: number }>(
+      { a: 0, b: 1 },
+      { a: 1, b: 2 },
+      { a: 3, b: 4 },
+      { a: 3, b: 5 },
+      { a: 5, b: 6 },
+      { a: 6, b: 9 },
+      { a: 9, b: 10 },
+      { a: 10, b: 13 },
+      { a: 13, b: 14 }
+    );
 
-    routes.forEach(([idxA, idxB], rIdx) => {
-      const a = MARMARA_REGIONS.at(idxA)!;
-      const b = MARMARA_REGIONS.at(idxB)!;
+    routes.forEach((rt, rIdx) => {
+      const a = MARMARA_REGIONS.at(rt.a)!;
+      const b = MARMARA_REGIONS.at(rt.b)!;
       const totalDist = Math.hypot(b.x - a.x, b.z - a.z);
       const steps = Math.max(12, Math.ceil(totalDist / 24));
       const segLen = totalDist / steps + 1.8;
