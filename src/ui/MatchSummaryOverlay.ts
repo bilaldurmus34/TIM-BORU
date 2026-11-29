@@ -1,3 +1,5 @@
+import { AssetPackAndDataManager } from '../core/AssetPackAndDataManager';
+
 export class MatchSummaryOverlay {
   private readonly overlay: HTMLDivElement;
   private shown = false;
@@ -14,6 +16,7 @@ export class MatchSummaryOverlay {
     this.shown = true;
     document.exitPointerLock?.();
 
+    const updatedProfile = AssetPackAndDataManager.recordMatchStats(kills, victory, survivalSec);
     const mins = Math.floor(survivalSec / 60);
     const secs = Math.floor(survivalSec % 60);
     const xp = kills * 120 + Math.floor(survivalSec * 2) + (victory ? 500 : 100);
@@ -28,7 +31,8 @@ export class MatchSummaryOverlay {
           <div>Son Konum: <strong>${region}</strong></div>
           <div>Elenen Rakip (Leş): <strong>${kills}</strong></div>
           <div>Hayatta Kalma Süresi: <strong>${mins} dk ${secs} sn</strong></div>
-          <div>Kazanılan Rütbe Puanı: <strong style="color:#38bdf8;">+${xp} XP</strong></div>
+          <div>Kazanılan Puan: <strong style="color:#38bdf8;">+${xp} XP</strong></div>
+          <div>Güncel Rütbe: <strong style="color:#22c55e;">${updatedProfile.rankTitle} (Toplam ${updatedProfile.totalXp} XP)</strong></div>
         </div>
         <button onclick="location.reload()" style="padding:12px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;">
           YENİ OPERASYONA BAŞLA
