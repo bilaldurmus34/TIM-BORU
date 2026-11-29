@@ -23,10 +23,10 @@ export class RealisticAtmosphere {
     const skyTex = new DynamicTexture('skyGrad', { width: 32, height: 256 }, scene, false);
     const ctx = skyTex.getContext();
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, '#1a365d');
-    grad.addColorStop(0.45, '#4a7c9b');
-    grad.addColorStop(0.72, '#a3c6d9');
-    grad.addColorStop(1.0, '#d8e2dc');
+    grad.addColorStop(0.0, '#162d4d');
+    grad.addColorStop(0.42, '#427394');
+    grad.addColorStop(0.72, '#9ec3d8');
+    grad.addColorStop(1.0, '#dce3de');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 32, 256);
     skyTex.update();
@@ -38,22 +38,24 @@ export class RealisticAtmosphere {
     skyDome.material = skyMat;
 
     const hemi = new HemisphericLight('hemiLight', new Vector3(0, 1, 0), scene);
-    hemi.intensity = 0.6;
+    hemi.intensity = 0.58;
     hemi.diffuse = new Color3(0.88, 0.94, 1.0);
-    hemi.groundColor = new Color3(0.28, 0.26, 0.22);
+    hemi.groundColor = new Color3(0.26, 0.24, 0.2);
 
     this.sunLight = new DirectionalLight('sunLight', new Vector3(-0.6, -1.0, 0.45), scene);
     this.sunLight.position = new Vector3(-1200, 450, -400);
-    this.sunLight.intensity = 1.65;
+    this.sunLight.intensity = 1.75;
     this.sunLight.diffuse = new Color3(1.0, 0.95, 0.86);
 
+    // Yüksek Çözünürlüklü PCF Yumuşak Gölgeler
     this.shadowGenerator = new ShadowGenerator(2048, this.sunLight);
-    this.shadowGenerator.useBlurExponentialShadowMap = true;
-    this.shadowGenerator.blurKernel = 16;
+    this.shadowGenerator.usePercentageCloserFiltering = true;
+    this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+    this.shadowGenerator.bias = 0.0005;
 
     scene.fogMode = Scene.FOGMODE_EXP2;
     scene.fogColor = new Color3(0.72, 0.82, 0.88);
-    scene.fogDensity = 0.00045;
+    scene.fogDensity = 0.00042;
   }
 
   public addShadowCaster(mesh: AbstractMesh): void {
