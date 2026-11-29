@@ -35,6 +35,7 @@ import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { LivingWorldTrafficAndBirds } from '../world/LivingWorldTrafficAndBirds';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 import { MosqueWorshipAndAdhan } from '../world/MosqueWorshipAndAdhan';
+import { RealGlbWorldAssets } from '../world/RealGlbWorldAssets';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
 
 export interface HudTelemetry {
@@ -131,6 +132,7 @@ export class BaseScene {
     this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
     new IstanbulArchitecture(this.scene, this.world);
+    new RealGlbWorldAssets(this.scene, this.world);
     this.mosqueSys = new MosqueWorshipAndAdhan(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
     this.livingWorld = new LivingWorldTrafficAndBirds(this.scene, this.world);
