@@ -52,10 +52,9 @@ export class SoldierModel {
 
   private async loadRealSoldierGlb(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
-      const baseUrl = `${import.meta.env.BASE_URL}models/`;
       const res = await SceneLoader.ImportMeshAsync(
         '',
-        baseUrl,
+        './models/',
         'Soldier by KolosStudios - XT8jgwSesV.glb',
         this.scene
       );
@@ -68,7 +67,6 @@ export class SoldierModel {
       glbRoot.rotationQuaternion = null;
       glbRoot.rotation.y = Math.PI;
 
-      // Boyutu otomatik 1.80m insan boyuna ölçekle
       glbRoot.computeWorldMatrix(true);
       const bounds = glbRoot.getHierarchyBoundingVectors(true);
       const h = Math.max(0.1, bounds.max.y - bounds.min.y);
