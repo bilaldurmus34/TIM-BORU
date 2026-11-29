@@ -4,8 +4,7 @@ import {
   DynamicTexture,
   Mesh,
   MeshBuilder,
-  PBRMaterial,private readonly chunks = new
-    private lastChunkKey = '';
+  PBRMaterial,
   Scene,
   StandardMaterial,
   Vector3,
@@ -50,6 +49,7 @@ export const MARMARA_REGIONS: RegionInfo[] = [
 
 export class MarmaraWorld {
   private readonly chunks = new Map<string, Mesh>();
+  private lastChunkKey = '';
   private readonly chunkSize = 240;
   private readonly terrainMat: PBRMaterial;
   public readonly buildingBounds: BoundingBox[] = [];
@@ -189,7 +189,7 @@ export class MarmaraWorld {
     tex.update();
     return tex;
   }
-    public updateChunks(playerPos: Vector3, viewRadius: number): void {
+  public updateChunks(playerPos: Vector3, viewRadius: number): void {
     const cx = Math.floor(playerPos.x / this.chunkSize);
     const cz = Math.floor(playerPos.z / this.chunkSize);
     const currentKey = `${cx}_${cz}`;
@@ -217,18 +217,16 @@ export class MarmaraWorld {
     }
   }
 
-
   private createChunk(gx: number, gz: number, key: string): void {
     const wx0 = gx * this.chunkSize;
     const wz0 = gz * this.chunkSize;
     const chunk = MeshBuilder.CreateGround(
       `chunk_${key}`,
-      { width: this.chunkSize, height: this.chunkSize, subdivisions: 20, updatable: true },
+      { width: this.chunkSize, height: this.chunkSize, subdivisions: 14, updatable: true },
       this.scene
     );
     chunk.position.set(wx0, 0, wz0);
     chunk.isPickable = false;
-    chunk.receiveShadows = true;
 
     const pos = chunk.getVerticesData(VertexBuffer.PositionKind);
     if (pos) {
@@ -266,7 +264,6 @@ export class MarmaraWorld {
     const wall = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, this.scene);
     wall.position.set(x, y, z);
     wall.material = mat;
-    wall.receiveShadows = true;
     wall.computeWorldMatrix(true);
     this.buildingBounds.push(wall.getBoundingInfo().boundingBox);
   }
@@ -348,7 +345,7 @@ export class MarmaraWorld {
     baseCrown.material = treeMat;
     baseCrown.isVisible = false;
 
-    for (let i = 0; i < 650; i++) {
+    for (let i = 0; i < 450; i++) {
       const tx = -450 + ((i * 73) % 1950);
       const tz = -550 + ((i * 137) % 1050);
       const ty = this.getHeightAt(tx, tz);
