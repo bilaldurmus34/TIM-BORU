@@ -28,6 +28,10 @@ export class RealisticWeapons3D {
           model.parent = this.root;
           model.position = Vector3.Zero();
           model.rotationQuaternion = null;
+          // Namluyu tam ileri (+Z) yönüne çevir
+          model.rotation.x = -Math.PI / 2;
+          model.rotation.y = -Math.PI / 2;
+
           model.computeWorldMatrix(true);
           const b = model.getHierarchyBoundingVectors(true);
           const maxLen = Math.max(0.1, b.max.x - b.min.x, b.max.z - b.min.z);
