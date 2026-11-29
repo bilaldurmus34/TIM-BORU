@@ -6,13 +6,10 @@ import {
   MeshBuilder,
   PBRMaterial,
   Scene,
-  SceneLoader,
   StandardMaterial,
   TransformNode,
-  UniversalCamera,
-  Vector3
+  UniversalCamera
 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
 import { RealisticWeapons3D } from './RealisticWeapons3D';
 
 export class SoldierModel {
@@ -22,8 +19,6 @@ export class SoldierModel {
   private readonly rightArm: TransformNode;
   private readonly leftLeg: TransformNode;
   private readonly rightLeg: TransformNode;
-  private riggedMeshes: AbstractMesh[] = [];
-  private hasRigged = false;
 
   public readonly weapons3D: RealisticWeapons3D;
   private readonly weaponRoot: TransformNode;
@@ -97,7 +92,6 @@ export class SoldierModel {
     this.leftArm = this.createLimb('leftArm', -0.28, 1.4, 0.54, 0.1, camoMat, skinMat);
     this.rightArm = this.createLimb('rightArm', 0.28, 1.4, 0.54, 0.1, camoMat, skinMat);
 
-    // Çok Parçalı Detaylı 3D Silahlar (MPT-76 / MP5 / Bora-12)
     this.weapons3D = new RealisticWeapons3D(scene);
     this.weaponRoot = this.weapons3D.root;
     this.weaponRoot.parent = this.rightArm;
@@ -114,8 +108,6 @@ export class SoldierModel {
     const initialMeshes = this.root.getChildMeshes();
     initialMeshes.forEach((m) => (m.isPickable = false));
     onLoaded?.(initialMeshes);
-
-    this.tryLoadGlbHuman(onLoaded);
   }
 
   private createLimb(name: string, x: number, y: number, len: number, thick: number, limbMat: PBRMaterial, tipMat: PBRMaterial): TransformNode {
@@ -139,44 +131,13 @@ export class SoldierModel {
     return pivot;
   }
 
-   private async tryLoadGlbHuman(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
-    try {
-      const res = await SceneLoader.ImportMeshAsync(
-        '',
-        'https://babylonjs.com',
-        'dummy3.babylon',
-        this.scene
-      );
-      const glbRoot = res.meshes.at(0);
-      if (!glbRoot) return;
-
-      this.bodyGroup.dispose();
-      glbRoot.parent = this.root;
-      glbRoot.scaling = new Vector3(1.02, 1.02, 1.02);
-
-      this.weaponRoot.parent = this.root;
-      this.weaponRoot.position.set(0.22, 1.18, 0.34);
-
-      this.riggedMeshes = res.meshes;
-      this.hasRigged = true;
-      this.riggedMeshes.forEach((m) => (m.isPickable = false));
-      onLoaded?.(this.riggedMeshes);
-    } catch {
-      // Yedek eklemli model
-    }
-  }
-
   public setPerspective(mode: 'FPS' | 'TPS', camera: UniversalCamera): void {
     const isTps = mode === 'TPS';
-    if (this.hasRigged) {
-      this.riggedMeshes.forEach((m) => (m.isVisible = isTps));
-    } else if (!this.bodyGroup.isDisposed()) {
-      this.bodyGroup.getChildMeshes().forEach((m) => (m.isVisible = isTps));
-    }
+    this.bodyGroup.getChildMeshes().forEach((m) => (m.isVisible = isTps));
 
     if (isTps) {
-      this.weaponRoot.parent = this.hasRigged ? this.root : this.rightArm;
-      this.weaponRoot.position.set(this.hasRigged ? 0.22 : 0, this.hasRigged ? 1.18 : -0.45, this.hasRigged ? 0.34 : 0.28);
+      this.weaponRoot.parent = this.rightArm;
+      this.weaponRoot.position.set(0, -0.45, 0.28);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
       this.weaponRoot.parent = camera;
@@ -196,23 +157,21 @@ export class SoldierModel {
     this.root.scaling.y = stanceScaleY;
     this.recoilKick = Math.max(0, this.recoilKick - dt * 0.6);
 
-    if (!this.hasRigged && !this.bodyGroup.isDisposed()) {
-      if (speed > 0.2) {
-        this.walkPhase += dt * speed * 1.8;
-        const swing = Math.sin(this.walkPhase) * 0.55;
-        this.leftLeg.rotation.x = swing;
-        this.rightLeg.rotation.x = -swing;
-        this.leftArm.rotation.x = -swing * 0.6;
-        this.rightArm.rotation.x = -0.75 + swing * 0.25;
-      } else {
-        this.leftLeg.rotation.x *= 0.85;
-        this.rightLeg.rotation.x *= 0.85;
-        this.leftArm.rotation.x *= 0.85;
-        this.rightArm.rotation.x = isAiming ? -1.1 : -0.65;
-      }
+    if (speed > 0.2) {
+      this.walkPhase += dt * speed * 1.8;
+      const swing = Math.sin(this.walkPhase) * 0.55;
+      this.leftLeg.rotation.x = swing;
+      this.rightLeg.rotation.x = -swing;
+      this.leftArm.rotation.x = -swing * 0.6;
+      this.rightArm.rotation.x = -0.75 + swing * 0.25;
+    } else {
+      this.leftLeg.rotation.x *= 0.85;
+      this.rightLeg.rotation.x *= 0.85;
+      this.leftArm.rotation.x *= 0.85;
+      this.rightArm.rotation.x = isAiming ? -1.1 : -0.65;
     }
 
-    if (this.weaponRoot.parent !== this.rightArm && this.weaponRoot.parent !== this.root) {
+    if (this.weaponRoot.parent !== this.rightArm) {
       const tx = isAiming ? 0.0 : 0.22;
       const ty = isAiming ? -0.135 : -0.2;
       this.weaponRoot.position.x += (tx - this.weaponRoot.position.x) * Math.min(1, dt * 14);
