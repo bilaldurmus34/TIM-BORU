@@ -18,12 +18,15 @@ import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
 import { SquadAndBotAI } from '../systems/SquadAndBotAI';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
 import { TacticalDroneAndSonar } from '../systems/TacticalDroneAndSonar';
+import { TacticalGadgetsAndMines } from '../systems/TacticalGadgetsAndMines';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { ThrowablesAndTraps } from '../systems/ThrowablesAndTraps';
 import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
+import { TacticalMapPingsAndClock } from '../ui/TacticalMapPingsAndClock';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
+import { HelicopterAndAirSupport } from '../world/HelicopterAndAirSupport';
 import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { MarmaraWorld } from '../world/MarmaraWorld';
@@ -57,10 +60,12 @@ export class BaseScene {
   private readonly landmarks: LandmarksAndProps;
   private readonly doorsAndGlass: InteractiveDoorsAndGlass;
   private readonly traffic: SeaAndAirTraffic;
+  private readonly airSupport: HelicopterAndAirSupport;
   public readonly combat: CombatAndVehicles;
   public readonly attachments: WeaponAttachments;
   public readonly consumables: SurvivalConsumables;
   private readonly tactical: TacticalMechanics;
+  private readonly gadgets: TacticalGadgetsAndMines;
   private readonly throwables: ThrowablesAndTraps;
   private readonly ballistics: AdvancedBallistics;
   private readonly allySquad: SquadAndBotAI;
@@ -75,6 +80,7 @@ export class BaseScene {
   private readonly dropSystem: DropSystem;
   private readonly input: InputManager;
   private readonly killFeed: KillFeedAndEmotes;
+  private readonly pingClock: TacticalMapPingsAndClock;
 
   private stance: 'stand' | 'crouch' | 'prone' = 'stand';
   private leanDir = 0;
@@ -89,6 +95,7 @@ export class BaseScene {
   constructor(
     engine: Engine | WebGPUEngine,
     input: InputManager,
+    uiRoot: HTMLElement,
     isMobile: boolean,
     radio: RadioAndKillstreak,
     killFeed: KillFeedAndEmotes,
@@ -114,11 +121,13 @@ export class BaseScene {
     this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
+    this.airSupport = new HelicopterAndAirSupport(this.scene, this.world);
 
     this.combat = new CombatAndVehicles(this.scene, this.world);
     this.attachments = new WeaponAttachments();
     this.consumables = new SurvivalConsumables();
     this.tactical = new TacticalMechanics(this.scene, this.world);
+    this.gadgets = new TacticalGadgetsAndMines(this.scene);
     this.throwables = new ThrowablesAndTraps(this.scene);
     this.ballistics = new AdvancedBallistics();
     this.allySquad = new SquadAndBotAI(this.scene, this.world);
@@ -126,6 +135,7 @@ export class BaseScene {
     this.feedback = new CombatFeedback(this.scene);
     this.shellFx = new FootstepAndShellFx(this.scene);
     this.enemies = new EnemySquadSystem(this.scene, this.world);
+    this.pingClock = new TacticalMapPingsAndClock(this.scene, uiRoot);
 
     this.playerRoot = new TransformNode('playerRoot', this.scene);
     this.playerRoot.position = new Vector3(-1850, 256, -150);
@@ -143,6 +153,18 @@ export class BaseScene {
   private bindKeys(radio: RadioAndKillstreak): void {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
+      if (e.code === 'KeyZ' && this.dropSystem.phase === 'landed') {
+        this.gadgets.plantProximityMine(this.playerRoot.position);
+        radio.showMessage('💣 Yakınlık Mayını Döşendi!', '#ef4444');
+      }
+      if (e.code === 'KeyP' && this.dropSystem.phase === 'landed') {
+        this.gadgets.deployPortableShield(this.playerRoot.position, this.cameraRig.getYaw());
+        radio.showMessage('🛡️ Portatif Çelik Siper Kuruldu!', '#38bdf8');
+      }
+      if (e.code === 'KeyL' && this.dropSystem.phase === 'landed') {
+        this.pingClock.placeWorldPing(this.cameraRig.getCamera());
+        radio.showMessage('📍 Hedef Noktası İşaretlendi!', '#22c55e');
+      }
       if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
         const count = this.droneSonar.triggerReconScan(
           this.playerRoot.position,
@@ -239,7 +261,8 @@ export class BaseScene {
       this.onPerspectiveChange?.(mode);
     }
 
-    if (this.dropSystem.phase === 'landed' && !this.combat.mountedVehicle) {
+    const inAnyVehicle = Boolean(this.combat.mountedVehicle || this.airSupport.activeChopper);
+    if (this.dropSystem.phase === 'landed' && !inAnyVehicle) {
       this.soldier.root.setEnabled(!state.aimHeld);
     }
 
@@ -253,10 +276,16 @@ export class BaseScene {
       this.leanDir
     );
     this.droneSonar.update(dt);
+    this.pingClock.updateClock(this.combat.matchSeconds);
     this.dropSystem.updatePlane(dt, this.playerRoot);
     this.tactical.update(dt, this.playerRoot.position, (dmg) => {
       this.combat.health = Math.max(0, this.combat.health - dmg);
     });
+
+    this.gadgets.checkDetonations(
+      this.enemies.bots.map((b) => b.root.position),
+      (pos) => this.triggerExplosionAt(pos, 8)
+    );
 
     this.throwables.update(dt, (pos, radius, burnDmg) => {
       for (const bot of [...this.enemies.bots]) {
@@ -329,7 +358,7 @@ export class BaseScene {
       if (!state.fireHeld) this.singleShotLock = false;
       const canFire =
         state.fireHeld &&
-        !this.combat.mountedVehicle &&
+        !inAnyVehicle &&
         (this.attachments.fireMode === 'OTOMATİK' || !this.singleShotLock);
 
       if (canFire) {
@@ -368,6 +397,7 @@ export class BaseScene {
         }
       }
       if (state.reloadPressed) this.combat.reload();
+      const heli = this.airSupport.choppers.find((h) => Vector3.Distance(h.root.position, this.playerRoot.position) < 5.5);
       const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
       const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
       const crateIdx = this.feedback.deathCrates.findIndex((c) => Vector3.Distance(c.mesh.position, this.playerRoot.position) < 3.2);
@@ -375,7 +405,14 @@ export class BaseScene {
       const nearAirdrop = dropPos && Vector3.Distance(dropPos, this.playerRoot.position) < 4.5;
       const nearDoor = this.doorsAndGlass.hasNearbyDoor(this.playerRoot.position);
 
-      if (this.combat.mountedVehicle) {
+      if (this.airSupport.activeChopper) {
+        promptText = `[F] ${this.airSupport.activeChopper.name} İn (Boşluk: Yüksel)`;
+        if (state.interactPressed) {
+          this.playerRoot.position.copyFrom(this.airSupport.activeChopper.root.position).addInPlace(new Vector3(2.8, 0, 0));
+          this.airSupport.activeChopper = null;
+          this.soldier.root.setEnabled(true);
+        }
+      } else if (this.combat.mountedVehicle) {
         promptText = `[F] ${this.combat.mountedVehicle.name} İn`;
         if (state.interactPressed) {
           this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
@@ -402,6 +439,12 @@ export class BaseScene {
             this.combat.reserveAmmo += c.ammo;
           }
         }
+      } else if (heli) {
+        promptText = `[F] ${heli.name} Uçur`;
+        if (state.interactPressed) {
+          this.airSupport.activeChopper = heli;
+          this.soldier.root.setEnabled(false);
+        }
       } else if (veh) {
         promptText = `[F] ${veh.name} Bin`;
         if (state.interactPressed) {
@@ -420,7 +463,11 @@ export class BaseScene {
         }
       }
 
-      if (this.combat.mountedVehicle) {
+      if (this.airSupport.activeChopper) {
+        this.combat.updateMatchAndVehicles(dt, this.playerRoot.position, 0, 0);
+        this.airSupport.update(dt, state.moveZ, state.moveX, state.jumpPressed, state.sprint);
+        this.playerRoot.position.copyFrom(this.airSupport.activeChopper.root.position);
+      } else if (this.combat.mountedVehicle) {
         this.combat.updateMatchAndVehicles(dt, this.playerRoot.position, state.moveZ, state.moveX);
         this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position);
       } else {
@@ -476,9 +523,11 @@ export class BaseScene {
       alive: this.enemies.bots.length + 1,
       kills: this.combat.kills,
       zoneRadius: Math.round(this.combat.zoneRadius),
-      vehicleLabel: this.combat.mountedVehicle
-        ? `${this.combat.mountedVehicle.name} (%${Math.round(this.combat.mountedVehicle.fuel)})`
-        : '',
+      vehicleLabel: this.airSupport.activeChopper
+        ? `${this.airSupport.activeChopper.name} (İrtifa: ${Math.round(this.playerRoot.position.y)}m)`
+        : this.combat.mountedVehicle
+          ? `${this.combat.mountedVehicle.name} (%${Math.round(this.combat.mountedVehicle.fuel)})`
+          : '',
       promptText,
       playerX: this.playerRoot.position.x,
       playerZ: this.playerRoot.position.z,
