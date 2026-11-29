@@ -98,10 +98,15 @@ export class MainMenu {
     });
   }
 
-    public hide(): void {
+  public hide(): void {
     this.container.style.display = 'none';
     this.container.remove();
     const canvas = document.getElementById('renderCanvas') as HTMLCanvasElement | null;
     canvas?.focus();
     canvas?.requestPointerLock?.();
   }
+
+  public show(): void {
+    this.container.style.display = 'flex';
+  }
+}
