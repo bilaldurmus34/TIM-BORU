@@ -18,100 +18,83 @@ export class MainMenu {
     onStartGame: (cfg: LobbyConfig) => void
   ) {
     this.container = document.createElement('div');
-    this.container.className = 'main-menu-overlay';
-    const platformLabel = platform === 'pc' ? 'PC Havuzu' : 'Mobil Havuzu';
+    this.container.style.cssText =
+      'position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px 24px;background:radial-gradient(circle at 55% 45%, rgba(10,15,24,0.12) 20%, rgba(6,10,16,0.84) 100%);color:#f8fafc;font-family:sans-serif;z-index:40;';
+
+    const platformLabel = platform === 'pc' ? 'PC SUNUCU HAVUZU' : 'MOBİL SUNUCU HAVUZU';
     const profile = AssetPackAndDataManager.getProfileData();
     const storage = AssetPackAndDataManager.getStorageReport();
-    const replayText =
-      storage.replaySizesMb.length > 0
-        ? storage.replaySizesMb.map((m) => `${m} MB`).join(', ')
-        : 'Henüz maç kaydı yok';
 
     this.container.innerHTML = `
-      <div class="menu-card" style="max-width:540px;">
-        <div class="menu-badge">TÜRKİYE BATTLE ROYALE • SEZON 1: MARMARA HATTI</div>
-        <h1 class="menu-title">${GameConfig.GAME_TITLE}</h1>
-        <p class="menu-subtitle">Sürüm ${GameConfig.VERSION} • ${backend} • ${platformLabel}</p>
-
-        <div style="background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12px;display:flex;justify-content:space-between;color:#e2e8f0;">
-          <span>🎖️ <strong>${profile.callsign}</strong> (${profile.rankTitle})</span>
-          <span>⚔️ Leş: <strong>${profile.totalKills}</strong> • 🏆 Zafer: <strong>${profile.wins}</strong> • XP: <strong>${profile.totalXp}</strong></span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="background:rgba(12,18,28,0.88);border:1px solid rgba(250,204,21,0.45);padding:8px 14px;border-radius:8px;">
+          <div style="font-size:19px;font-weight:900;letter-spacing:2px;color:#facc15;">${GameConfig.GAME_TITLE}</div>
+          <div style="font-size:11px;color:#94a3b8;">SEZON 1: MARMARA • ${backend} • ${platformLabel}</div>
         </div>
 
-        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap;">
-          <button class="tab-btn" data-tab="play" style="padding:6px 10px;background:#2563eb;color:#fff;border:none;border-radius:5px;cursor:pointer;">Lobi</button>
-          <button class="tab-btn" data-tab="gear" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Teçhizat</button>
-          <button class="tab-btn" data-tab="quests" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Görevler</button>
-          <button class="tab-btn" data-tab="net" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Çok Oyunculu & OBB</button>
+        <div style="display:flex;gap:8px;background:rgba(12,18,28,0.88);padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);">
+          <button class="pubg-tab" data-panel="none" style="padding:7px 14px;background:#facc15;color:#090c10;font-weight:bold;border:none;border-radius:5px;cursor:pointer;">LOBİ</button>
+          <button class="pubg-tab" data-panel="gear" style="padding:7px 14px;background:#1e293b;color:#f8fafc;border:none;border-radius:5px;cursor:pointer;">ENVANTER</button>
+          <button class="pubg-tab" data-panel="missions" style="padding:7px 14px;background:#1e293b;color:#f8fafc;border:none;border-radius:5px;cursor:pointer;">GÖREVLER</button>
+          <button class="pubg-tab" data-panel="data" style="padding:7px 14px;background:#1e293b;color:#f8fafc;border:none;border-radius:5px;cursor:pointer;">DATA & OBB</button>
         </div>
 
-        <div id="tab-play" class="menu-tab">
-          <div class="menu-info-box">
-            <span>Mod Seçimi:</span>
-            <select id="br-mode-select" style="background:#111827;color:#fff;border:1px solid #374151;padding:4px 8px;border-radius:4px;">
-              <option value="solo">Tekli (Solo)</option>
-              <option value="duo">İkili (Duo)</option>
-              <option value="squad">Takımlı (Squad)</option>
-            </select>
+        <div style="background:rgba(12,18,28,0.88);border:1px solid #334155;padding:8px 14px;border-radius:8px;font-size:12px;text-align:right;">
+          <div>🎖️ <strong>${profile.callsign}</strong> • <span style="color:#38bdf8;">${profile.rankTitle}</span></div>
+          <div>⚔️ Leş: <strong>${profile.totalKills}</strong> • 🏆 1.lik: <strong>${profile.wins}</strong> • ${profile.totalXp} XP</div>
+        </div>
+      </div>
+
+      <div id="lobby-drawer" style="align-self:flex-end;width:340px;max-width:92vw;background:rgba(12,18,28,0.92);border:1px solid #334155;border-radius:10px;padding:14px;display:none;font-size:12px;"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">
+        <div style="display:flex;flex-direction:column;gap:8px;background:rgba(12,18,28,0.9);padding:14px;border-radius:10px;border:1px solid rgba(250,204,21,0.4);min-width:260px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;">
+            <span>HARİTA: <strong>MARMARA - KARADENİZ</strong></span>
+            <span>TPP / FPP</span>
           </div>
-          <div class="menu-info-box">
-            <span>Bölge: <strong>İstanbul – Kocaeli – Sakarya – Düzce – Akçakoca</strong></span>
-          </div>
+          <select id="br-mode-select" style="background:#1e293b;color:#fff;border:1px solid #475569;padding:7px;border-radius:5px;font-weight:bold;">
+            <option value="squad">TAKIMLI (SQUAD - 4 KİŞİ)</option>
+            <option value="duo">İKİLİ (DUO)</option>
+            <option value="solo">TEKLİ (SOLO)</option>
+          </select>
+          <button id="btn-start-match" style="padding:14px 28px;background:linear-gradient(180deg,#facc15,#eab308);color:#090c10;font-size:18px;font-weight:900;letter-spacing:1.5px;border:none;border-radius:7px;cursor:pointer;box-shadow:0 4px 18px rgba(250,204,21,0.45);">
+            ▶ BAŞLAT
+          </button>
         </div>
 
-        <div id="tab-gear" class="menu-tab" style="display:none;">
-          <div class="menu-info-box">
-            <span>Üniforma Kamuflajı:</span>
-            <select id="camo-select" style="background:#111827;color:#fff;border:1px solid #374151;padding:4px 8px;border-radius:4px;">
-              <option value="#3d4f38">TSK Orman Yeşili</option>
-              <option value="#8c7a5b">Bozkır Çöl Kamuflajı</option>
-              <option value="#2b3440">Gece Operasyon Siyahı</option>
-            </select>
-          </div>
+        <div style="background:rgba(12,18,28,0.82);padding:10px 14px;border-radius:8px;font-size:11px;color:#cbd5e1;max-width:460px;">
+          <strong>KONTROLLER:</strong> [WASD] Koş • [Sol Tık] Ateş • [Sağ Tık] Dürbün • [F] Namaz Kıl / Araç / Kapı • [K] İHA • [H] SİHA • [O] Hassasiyet
         </div>
-
-        <div id="tab-quests" class="menu-tab" style="display:none;text-align:left;font-size:13px;background:#111827;padding:10px;border-radius:6px;margin-bottom:10px;">
-          <div>• <strong>Günlük Görev 1:</strong> Kadıköy veya İzmit bölgesine paraşütle in</div>
-          <div>• <strong>Günlük Görev 2:</strong> Yardım Sandığı (Airdrop) aç ve JNG-90 Bora kuşan</div>
-          <div>• <strong>Mevcut Rütbe:</strong> ${profile.rankTitle} (${profile.totalXp} XP)</div>
-        </div>
-
-        <div id="tab-net" class="menu-tab" style="display:none;">
-          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:5px;font-size:12px;">
-            <div>📦 OBB: <strong style="color:#22c55e;">${storage.obbPath}</strong></div>
-            <div>📂 Dizin: <strong>${storage.packagePath}</strong></div>
-            <div>• <strong>cache (${storage.cacheRange}):</strong> ${storage.cacheMb} MB</div>
-            <div>• <strong>files/UserData (${storage.userDataRange}):</strong> ${storage.userDataMb} MB</div>
-            <div>• <strong>Maç Kayıtları (${storage.replayPerMatchRange}):</strong> ${replayText}</div>
-            <input id="ws-url-input" type="text" placeholder="ws://localhost:3000" style="background:#0d1117;color:#fff;border:1px solid #374151;padding:6px;border-radius:4px;margin-top:4px;" />
-          </div>
-        </div>
-
-        <button id="btn-start-match" class="btn-primary" style="margin-top:8px;">OPERASYONU BAŞLAT</button>
-        <p class="menu-controls-hint">
-          <strong>WASD</strong> Hareket • <strong>Sol Tık</strong> Ateş • <strong>Sağ Tık</strong> Dürbün • <strong>G</strong> Bomba • <strong>X</strong> Molotof • <strong>I</strong> Çanta • <strong>O</strong> Hassasiyet
-        </p>
       </div>
     `;
 
     root.appendChild(this.container);
+    const drawer = this.container.querySelector('#lobby-drawer') as HTMLDivElement;
 
-    this.container.querySelectorAll('.tab-btn').forEach((btn) => {
+    this.container.querySelectorAll('.pubg-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = (btn as HTMLElement).dataset.tab;
-        this.container.querySelectorAll('.menu-tab').forEach((el) => ((el as HTMLElement).style.display = 'none'));
-        const activeEl = this.container.querySelector(`#tab-${target}`) as HTMLElement;
-        if (activeEl) activeEl.style.display = 'block';
+        const panel = (btn as HTMLElement).dataset.panel;
+        if (panel === 'none') {
+          drawer.style.display = 'none';
+          return;
+        }
+        drawer.style.display = 'block';
+        if (panel === 'gear') {
+          drawer.innerHTML = `<strong>TEÇHİZAT & SİLAH KOMBİNASYONU</strong><p>1: <strong>MPT-76</strong> • 2: <strong>MP5 Susturuculu</strong> • 3: <strong>JNG-90 Bora</strong></p>`;
+        } else if (panel === 'missions') {
+          drawer.innerHTML = `<strong>GÜNLÜK & SEZON GÖREVLERİ</strong><p>• Sultanahmet Camii'nin içine gir ve cemaatle namaz kıl (+100 Enerji)<br/>• Kadıköy veya Üsküdar'da 3 rakip ele</p>`;
+        } else {
+          drawer.innerHTML = `<strong>ANDROID DATA & OBB DURUMU</strong><p>OBB: ${storage.obbPath}<br/>cache: ${storage.cacheMb} MB (${storage.cacheRange})<br/>UserData: ${storage.userDataMb} MB (${storage.userDataRange})</p>`;
+        }
       });
     });
 
     const startBtn = this.container.querySelector('#btn-start-match') as HTMLButtonElement;
     startBtn.addEventListener('click', () => {
       const mode = (this.container.querySelector('#br-mode-select') as HTMLSelectElement).value;
-      const camoHex = (this.container.querySelector('#camo-select') as HTMLSelectElement).value;
-      const serverUrl = (this.container.querySelector('#ws-url-input') as HTMLInputElement).value.trim();
       this.hide();
-      onStartGame({ mode, camoHex, serverUrl });
+      onStartGame({ mode, camoHex: '#3d4f38', serverUrl: '' });
     });
   }
 
