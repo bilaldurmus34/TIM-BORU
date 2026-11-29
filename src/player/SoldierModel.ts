@@ -13,6 +13,7 @@ import {
   Vector3
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import { RealisticWeapons3D } from './RealisticWeapons3D';
 
 export class SoldierModel {
   public readonly root: TransformNode;
@@ -24,6 +25,7 @@ export class SoldierModel {
   private riggedMeshes: AbstractMesh[] = [];
   private hasRigged = false;
 
+  public readonly weapons3D: RealisticWeapons3D;
   private readonly weaponRoot: TransformNode;
   private readonly muzzleFlash: Mesh;
   private walkPhase = 0;
@@ -65,7 +67,6 @@ export class SoldierModel {
     gunMat.roughness = 0.28;
     gunMat.metallic = 0.9;
 
-    // Anatomik Gövde, Omuzlar, Kask, Yüz ve Eklem Uzuvları
     const torso = MeshBuilder.CreateCylinder('torso', { diameterTop: 0.44, diameterBottom: 0.34, height: 0.6, tessellation: 18 }, scene);
     torso.parent = this.bodyGroup;
     torso.position.y = 1.16;
@@ -96,24 +97,15 @@ export class SoldierModel {
     this.leftArm = this.createLimb('leftArm', -0.28, 1.4, 0.54, 0.1, camoMat, skinMat);
     this.rightArm = this.createLimb('rightArm', 0.28, 1.4, 0.54, 0.1, camoMat, skinMat);
 
-    // MPT-76 Tüfek
-    this.weaponRoot = new TransformNode('mpt76Root', scene);
+    // Çok Parçalı Detaylı 3D Silahlar (MPT-76 / MP5 / Bora-12)
+    this.weapons3D = new RealisticWeapons3D(scene);
+    this.weaponRoot = this.weapons3D.root;
     this.weaponRoot.parent = this.rightArm;
     this.weaponRoot.position.set(0, -0.45, 0.28);
 
-    const body = MeshBuilder.CreateBox('gunBody', { width: 0.05, height: 0.09, depth: 0.56 }, scene);
-    body.parent = this.weaponRoot;
-    body.material = gunMat;
-
-    const barrel = MeshBuilder.CreateCylinder('gunBarrel', { diameter: 0.02, height: 0.38 }, scene);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.015, 0.44);
-    barrel.parent = this.weaponRoot;
-    barrel.material = gunMat;
-
     this.muzzleFlash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.2 }, scene);
     this.muzzleFlash.parent = this.weaponRoot;
-    this.muzzleFlash.position.set(0, 0.015, 0.66);
+    this.muzzleFlash.position.set(0, 0.015, 0.75);
     const fMat = new StandardMaterial('flashMat', scene);
     fMat.emissiveColor = new Color3(1, 0.72, 0.15);
     this.muzzleFlash.material = fMat;
@@ -192,7 +184,6 @@ export class SoldierModel {
       this.weaponRoot.position.set(0.22, -0.2, 0.52);
       this.weaponRoot.rotation.set(0, 0, 0);
     }
-    this.weaponRoot.getChildMeshes().forEach((m) => (m.isVisible = true));
     this.muzzleFlash.isVisible = false;
   }
 
