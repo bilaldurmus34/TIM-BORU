@@ -29,7 +29,7 @@ export class SoldierModel {
     this.root = new TransformNode('soldierRoot', scene);
     this.root.parent = parentAnchor;
 
-    this.fallbackBody = MeshBuilder.CreateCylinder('fallbackSoldier', { diameter: 0.5, height: 1.75 }, scene);
+    this.fallbackBody = MeshBuilder.CreateCylinder('fallbackSoldier', { diameter: 0.45, height: 1.75 }, scene);
     this.fallbackBody.parent = this.root;
     this.fallbackBody.position.y = 0.88;
     this.fallbackBody.isPickable = false;
@@ -47,38 +47,49 @@ export class SoldierModel {
     this.muzzleFlash.material = fMat;
     this.muzzleFlash.isVisible = false;
 
-    this.loadRealSoldierGlb(onLoaded);
+    this.autoDetectSoldierGlb(onLoaded);
   }
 
-  private async loadRealSoldierGlb(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
+  private async autoDetectSoldierGlb(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
     try {
-      const res = await SceneLoader.ImportMeshAsync(
-        '',
-        './models/',
-        'Soldier by KolosStudios - XT8jgwSesV.glb',
-        this.scene
-      );
-      const glbRoot = res.meshes.at(0);
-      if (!glbRoot) return;
+      const resp = await fetch('./models/manifest.json');
+      if (!resp.ok) return;
+      const files: string[] = await resp.json();
 
-      this.fallbackBody.dispose();
-      glbRoot.parent = this.root;
-      glbRoot.position = Vector3.Zero();
-      glbRoot.rotationQuaternion = null;
-      glbRoot.rotation.y = 0;
+      for (const fileName of files) {
+        const res = await SceneLoader.ImportMeshAsync('', './models/', fileName, this.scene);
+        const root = res.meshes.at(0);
+        if (!root) continue;
 
-      glbRoot.computeWorldMatrix(true);
-      const bounds = glbRoot.getHierarchyBoundingVectors(true);
-      const h = Math.max(0.1, bounds.max.y - bounds.min.y);
-      const scaleFactor = 1.8 / h;
-      glbRoot.scaling = new Vector3(scaleFactor, scaleFactor, scaleFactor);
+        root.computeWorldMatrix(true);
+        const b = root.getHierarchyBoundingVectors(true);
+        const w = Math.max(0.01, b.max.x - b.min.x);
+        const h = Math.max(0.01, b.max.y - b.min.y);
+        const d = Math.max(0.01, b.max.z - b.min.z);
 
-      this.glbMeshes = res.meshes;
-      this.isGlbLoaded = true;
-      this.glbMeshes.forEach((m) => (m.isPickable = false));
-      onLoaded?.(this.glbMeshes);
+        // İnsan vücut oranı: yükseklik, genişlik ve derinliğin en az 1.9 katı
+        if (h > w * 1.9 && h > d * 1.9) {
+          this.fallbackBody.dispose();
+          root.parent = this.root;
+          root.position = Vector3.Zero();
+          root.rotationQuaternion = null;
+          root.rotation.y = 0;
+
+          const scaleFactor = 1.8 / h;
+          root.scaling = new Vector3(scaleFactor, scaleFactor, scaleFactor);
+
+          this.glbMeshes = res.meshes;
+          this.isGlbLoaded = true;
+          this.glbMeshes.forEach((m) => (m.isPickable = false));
+          onLoaded?.(this.glbMeshes);
+          return;
+        } else {
+          // İnsan değilse bu geçici yüklemeyi temizle
+          res.meshes.forEach((m) => m.dispose());
+        }
+      }
     } catch (err) {
-      console.warn('Asker GLB yükleme uyarısı:', err);
+      console.warn('Otomatik asker tespiti uyarısı:', err);
     }
   }
 
