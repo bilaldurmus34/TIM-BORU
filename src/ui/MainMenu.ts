@@ -1,3 +1,4 @@
+import { AssetPackAndDataManager } from '../core/AssetPackAndDataManager';
 import { ActiveBackend } from '../core/EngineManager';
 import { GameConfig, PlatformType } from '../core/GameConfig';
 
@@ -19,18 +20,25 @@ export class MainMenu {
     this.container = document.createElement('div');
     this.container.className = 'main-menu-overlay';
     const platformLabel = platform === 'pc' ? 'PC Havuzu' : 'Mobil Havuzu';
+    const profile = AssetPackAndDataManager.getProfileData();
+    const obb = AssetPackAndDataManager.verifyObbIntegrity();
 
     this.container.innerHTML = `
       <div class="menu-card" style="max-width:540px;">
-        <div class="menu-badge">TÜRKİYE BATTLE ROYALE • SEZON 1: MARMARA HATTı</div>
+        <div class="menu-badge">TÜRKİYE BATTLE ROYALE • SEZON 1: MARMARA HATTI</div>
         <h1 class="menu-title">${GameConfig.GAME_TITLE}</h1>
         <p class="menu-subtitle">Sürüm ${GameConfig.VERSION} • ${backend} • ${platformLabel}</p>
+
+        <div style="background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12px;display:flex;justify-content:space-between;color:#e2e8f0;">
+          <span>🎖️ <strong>${profile.callsign}</strong> (${profile.rankTitle})</span>
+          <span>⚔️ Leş: <strong>${profile.totalKills}</strong> • 🏆 Zafer: <strong>${profile.wins}</strong> • XP: <strong>${profile.totalXp}</strong></span>
+        </div>
 
         <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap;">
           <button class="tab-btn" data-tab="play" style="padding:6px 10px;background:#2563eb;color:#fff;border:none;border-radius:5px;cursor:pointer;">Lobi</button>
           <button class="tab-btn" data-tab="gear" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Teçhizat</button>
           <button class="tab-btn" data-tab="quests" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Görevler</button>
-          <button class="tab-btn" data-tab="net" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Çok Oyunculu</button>
+          <button class="tab-btn" data-tab="net" style="padding:6px 10px;background:#1f2937;color:#fff;border:none;border-radius:5px;cursor:pointer;">Çok Oyunculu & OBB</button>
         </div>
 
         <div id="tab-play" class="menu-tab">
@@ -61,19 +69,20 @@ export class MainMenu {
         <div id="tab-quests" class="menu-tab" style="display:none;text-align:left;font-size:13px;background:#111827;padding:10px;border-radius:6px;margin-bottom:10px;">
           <div>• <strong>Günlük Görev 1:</strong> Kadıköy veya İzmit bölgesine paraşütle in</div>
           <div>• <strong>Günlük Görev 2:</strong> Yardım Sandığı (Airdrop) aç ve JNG-90 Bora kuşan</div>
-          <div>• <strong>Sezon 1 Rütbe:</strong> Acemi Er (0 / 1000 XP)</div>
+          <div>• <strong>Mevcut Rütbe:</strong> ${profile.rankTitle} (${profile.totalXp} XP)</div>
         </div>
 
         <div id="tab-net" class="menu-tab" style="display:none;">
-          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:6px;">
-            <span style="font-size:12px;">WebSocket Sunucu Adresi (Boş bırakılırsa Yerel Operasyon açılır):</span>
+          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:6px;font-size:12px;">
+            <div>📦 OBB Paketi: <strong style="color:#22c55e;">${obb.packageName} (${obb.sizeLabel})</strong></div>
+            <span>WebSocket Sunucu Adresi (Boş bırakılırsa Yerel Operasyon açılır):</span>
             <input id="ws-url-input" type="text" placeholder="ws://localhost:3000" style="background:#0d1117;color:#fff;border:1px solid #374151;padding:6px;border-radius:4px;" />
           </div>
         </div>
 
         <button id="btn-start-match" class="btn-primary" style="margin-top:8px;">OPERASYONU BAŞLAT</button>
         <p class="menu-controls-hint">
-          <strong>WASD</strong> Hareket • <strong>Sol Tık</strong> Ateş • <strong>Sağ Tık</strong> Dürbün • <strong>G</strong> Bomba • <strong>I</strong> Çanta • <strong>F</strong> Araç/Ganimet • <strong>C</strong> FPS/TPS
+          <strong>WASD</strong> Hareket • <strong>Sol Tık</strong> Ateş • <strong>Sağ Tık</strong> Dürbün • <strong>G</strong> Bomba • <strong>X</strong> Molotof • <strong>I</strong> Çanta • <strong>O</strong> Hassasiyet
         </p>
       </div>
     `;
