@@ -369,7 +369,7 @@ export class MarmaraWorld {
     }
   }
 
-  public getNearestRegion(pos: Vector3): RegionInfo {
+    public getNearestRegion(pos: Vector3): RegionInfo {
     let best: RegionInfo = MARMARA_REGIONS.at(0)!;
     let minDist = Infinity;
     for (const r of MARMARA_REGIONS) {
