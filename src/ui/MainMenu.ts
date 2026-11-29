@@ -17,9 +17,9 @@ export class MainMenu {
     backend: ActiveBackend,
     onStartGame: (cfg: LobbyConfig) => void
   ) {
-    this.container = document.createElement('div');
-    this.container.style.cssText =
-      'position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px 24px;background:radial-gradient(circle at 55% 45%, rgba(10,15,24,0.12) 20%, rgba(6,10,16,0.84) 100%);color:#f8fafc;font-family:sans-serif;z-index:40;';
+        this.container.style.cssText =
+      'pointer-events:auto;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px 24px;background:radial-gradient(circle at 55% 45%, rgba(10,15,24,0.12) 20%, rgba(6,10,16,0.84) 100%);color:#f8fafc;font-family:sans-serif;z-index:40;';
+
 
     const platformLabel = platform === 'pc' ? 'PC SUNUCU HAVUZU' : 'MOBİL SUNUCU HAVUZU';
     const profile = AssetPackAndDataManager.getProfileData();
