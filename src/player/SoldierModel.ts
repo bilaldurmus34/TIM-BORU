@@ -65,7 +65,7 @@ export class SoldierModel {
       glbRoot.parent = this.root;
       glbRoot.position = Vector3.Zero();
       glbRoot.rotationQuaternion = null;
-      glbRoot.rotation.y = Math.PI;
+      glbRoot.rotation.y = 0;
 
       glbRoot.computeWorldMatrix(true);
       const bounds = glbRoot.getHierarchyBoundingVectors(true);
