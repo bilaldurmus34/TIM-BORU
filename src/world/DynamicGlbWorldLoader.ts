@@ -36,6 +36,12 @@ export class DynamicGlbWorldLoader {
       const height = Math.max(0.1, b.max.y - b.min.y);
       const depth = Math.max(0.1, b.max.z - b.min.z);
 
+      // İnsan figürü oranındaysa şehre bina gibi dizme (SoldierModel zaten kullanıyor)
+      if (height > width * 1.9 && height > depth * 1.9) {
+        res.meshes.forEach((m) => m.dispose());
+        return;
+      }
+
       const templateMeshes = res.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
       templateMeshes.forEach((m) => {
         m.isPickable = false;
@@ -43,14 +49,14 @@ export class DynamicGlbWorldLoader {
       });
       root.setEnabled(false);
 
-      const isTallBuilding = height > width * 1.4 && height > depth * 1.4;
-      const targetHeight = isTallBuilding ? 16 + (idx % 3) * 8 : 5.5 + (idx % 2) * 3;
+      const isVehicleLike = Math.max(width, depth) > height * 1.5;
+      const targetHeight = isVehicleLike ? 2.1 : 12 + (idx % 3) * 6;
       const scale = targetHeight / height;
 
       MARMARA_REGIONS.forEach((reg, rIdx) => {
         if (rIdx % 2 !== idx % 2 && rIdx > 4) return;
-        const px = reg.x + ((idx % 4) - 1.5) * 28;
-        const pz = reg.z + (Math.floor(idx / 4) - 1.5) * 28;
+        const px = reg.x + ((idx % 4) - 1.5) * 34;
+        const pz = reg.z + (Math.floor(idx / 4) - 1.5) * 34;
         const py = this.world.getHeightAt(px, pz);
 
         const nearBridge1 = Math.abs(pz - 115) < 48 && px > -1770 && px < -1550;
