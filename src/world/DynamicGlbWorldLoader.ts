@@ -1,7 +1,5 @@
-import { Mesh, Scene, SceneLoader, Vector3 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+(import { Mesh, Scene, SceneLoader } from '@babylonjs/core';import '@babylonjs/loaders/glTF';
 import { MARMARA_REGIONS, MarmaraWorld } from './MarmaraWorld';
-
 export class DynamicGlbWorldLoader {
   constructor(private readonly scene: Scene, private readonly world: MarmaraWorld) {
     this.loadAllModelsFromManifest();
