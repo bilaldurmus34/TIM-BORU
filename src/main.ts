@@ -5,11 +5,13 @@ import { SoundEngine } from './core/SoundEngine';
 import { BaseScene } from './scenes/BaseScene';
 import { InputManager } from './systems/InputManager';
 import { RadioAndKillstreak } from './systems/RadioAndKillstreak';
+import { RadioCommWheel } from './systems/RadioCommWheel';
 import { InventoryModal } from './ui/InventoryModal';
 import { KillFeedAndEmotes } from './ui/KillFeedAndEmotes';
 import { MainMenu } from './ui/MainMenu';
 import { MatchSummaryOverlay } from './ui/MatchSummaryOverlay';
 import { MobileControls } from './ui/MobileControls';
+import { SeasonPassAndLeaderboard } from './ui/SeasonPassAndLeaderboard';
 import { SettingsModal } from './ui/SettingsModal';
 import { TacticalControlBar } from './ui/TacticalControlBar';
 import { TacticalOverlays } from './ui/TacticalOverlays';
@@ -28,6 +30,8 @@ async function bootstrap(): Promise<void> {
   const radio = new RadioAndKillstreak(uiRoot);
   const killFeed = new KillFeedAndEmotes(uiRoot);
   const summary = new MatchSummaryOverlay(uiRoot);
+  new RadioCommWheel(uiRoot, radio);
+  new SeasonPassAndLeaderboard(uiRoot);
   new SettingsModal(uiRoot);
   new TacticalControlBar(uiRoot, platform === 'mobile');
 
