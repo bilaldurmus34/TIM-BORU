@@ -35,8 +35,7 @@ export class RealisticTrafficAndVehicles {
       res.meshes.forEach((m) => (m.isPickable = false));
       template.setEnabled(false);
 
-      // 1. ve 2. Boğaz Köprüsü ile Kadıköy - Üsküdar hattında 10 gerçek 3D araba
-      const bridgeZs =;
+      const bridgeZs = new Array<number>(115, 420);
       bridgeZs.forEach((bz, bIdx) => {
         for (let i = 0; i < 4; i++) {
           const clone = template.clone(`realTrafficCar_${bIdx}_${i}`, null);
