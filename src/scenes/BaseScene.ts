@@ -136,6 +136,10 @@ export class BaseScene {
     new CityDetailsAndProps(this.scene, this.world);
     new IstanbulArchitecture(this.scene, this.world);
     new RealGlbWorldAssets(this.scene, this.world);
+        new ContinuousHighwayNetwork(this.scene, this.world);
+    new EnvironmentPropsAndTerrainDetail(this.scene, this.world);
+    const realTraffic = new RealisticTrafficAndVehicles(this.scene, this.world);
+
     this.mosqueSys = new MosqueWorshipAndAdhan(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
     this.livingWorld = new LivingWorldTrafficAndBirds(this.scene, this.world);
@@ -564,6 +568,8 @@ export class BaseScene {
     this.unrealGI.update(dt);
     this.traffic.update(dt);
     this.livingWorld.update(dt);
+        realTraffic.update(dt);
+
     this.shellFx.updateFootDust(dt, this.playerRoot.position, speedNow);
     this.soldier.update(dt, speedNow, scaleY, state.aimHeld);
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
