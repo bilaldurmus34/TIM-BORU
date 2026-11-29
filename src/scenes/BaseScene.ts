@@ -1,4 +1,7 @@
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
+import { ContinuousHighwayNetwork } from '../world/ContinuousHighwayNetwork';
+import { EnvironmentPropsAndTerrainDetail } from '../world/EnvironmentPropsAndTerrainDetail';
+import { RealisticTrafficAndVehicles } from '../world/RealisticTrafficAndVehicles';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
 import { RealisticAtmosphere } from '../core/RealisticAtmosphere';
