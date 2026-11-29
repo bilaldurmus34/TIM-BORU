@@ -12,10 +12,9 @@ export class RealisticWeapons3D {
 
   private async loadRealRifleGlb(): Promise<void> {
     try {
-      const baseUrl = `${import.meta.env.BASE_URL}models/`;
       const res = await SceneLoader.ImportMeshAsync(
         '',
-        baseUrl,
+        './models/',
         'Assault Rifle by Zsky - vdTTlnlWO0.glb',
         this.scene
       );
@@ -41,7 +40,6 @@ export class RealisticWeapons3D {
 
   public setActiveWeapon(idx: number): void {
     if (!this.rifleRoot) return;
-    // Silah slotuna göre namlu uzunluğu ve dürbün ölçeği ayarı
     const scaleBoost = idx === 2 ? 1.25 : idx === 1 ? 0.85 : 1.0;
     this.rifleRoot.scaling.z = Math.abs(this.rifleRoot.scaling.x) * scaleBoost;
   }
