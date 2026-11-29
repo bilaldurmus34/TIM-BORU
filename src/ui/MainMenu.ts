@@ -72,13 +72,17 @@ export class MainMenu {
           <div>• <strong>Mevcut Rütbe:</strong> ${profile.rankTitle} (${profile.totalXp} XP)</div>
         </div>
 
-        <div id="tab-net" class="menu-tab" style="display:none;">
-          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:6px;font-size:12px;">
-            <div>📦 OBB Paketi: <strong style="color:#22c55e;">${obb.packageName} (${obb.sizeLabel})</strong></div>
-            <span>WebSocket Sunucu Adresi (Boş bırakılırsa Yerel Operasyon açılır):</span>
-            <input id="ws-url-input" type="text" placeholder="ws://localhost:3000" style="background:#0d1117;color:#fff;border:1px solid #374151;padding:6px;border-radius:4px;" />
+               <div id="tab-net" class="menu-tab" style="display:none;">
+          <div class="menu-info-box" style="flex-direction:column;align-items:stretch;gap:5px;font-size:12px;">
+            <div>📦 OBB: <strong style="color:#22c55e;">${storage.obbPath}</strong></div>
+            <div>📂 Dizin: <strong>${storage.packagePath}</strong></div>
+            <div>• <strong>cache (${storage.cacheRange}):</strong> ${storage.cacheMb} MB (Shader & Görseller)</div>
+            <div>• <strong>files/UserData (${storage.userDataRange}):</strong> ${storage.userDataMb} MB (Ayarlar & Kayıtlar)</div>
+            <div>• <strong>Maç Kayıtları (${storage.replayPerMatchRange}):</strong> ${storage.replaySizesMb.map((m) => m + ' MB').join(', ')}</div>
+            <input id="ws-url-input" type="text" placeholder="ws://localhost:3000" style="background:#0d1117;color:#fff;border:1px solid #374151;padding:6px;border-radius:4px;margin-top:4px;" />
           </div>
         </div>
+
 
         <button id="btn-start-match" class="btn-primary" style="margin-top:8px;">OPERASYONU BAŞLAT</button>
         <p class="menu-controls-hint">
