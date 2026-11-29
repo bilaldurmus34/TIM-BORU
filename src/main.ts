@@ -37,6 +37,7 @@ async function bootstrap(): Promise<void> {
   const baseScene = new BaseScene(
     engine,
     inputManager,
+    uiRoot,
     platform === 'mobile',
     radio,
     killFeed,
