@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+            - name: Generate GLB Models Manifest
+        run: node -e "const fs=require('fs'); const files=fs.readdirSync('public/models').filter(f=>f.endsWith('.glb')); fs.writeFileSync('public/models/manifest.json', JSON.stringify(files));"
+
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
