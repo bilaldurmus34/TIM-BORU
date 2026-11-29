@@ -5,9 +5,8 @@ export class KillFeedAndEmotes {
 
   constructor(root: HTMLElement) {
     this.listBox = document.createElement('div');
-       this.listBox.style.cssText =
+    this.listBox.style.cssText =
       'position:fixed;top:132px;left:14px;display:flex;flex-direction:column;gap:4px;font-family:sans-serif;font-size:11px;pointer-events:none;z-index:20;';
-
     root.appendChild(this.listBox);
 
     this.flashScreen = document.createElement('div');
