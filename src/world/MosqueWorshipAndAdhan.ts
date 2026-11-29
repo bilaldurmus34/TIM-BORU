@@ -53,12 +53,12 @@ export class MosqueWorshipAndAdhan {
     const goldMat = new StandardMaterial('mihrabGoldMat', this.scene);
     goldMat.emissiveColor = new Color3(0.95, 0.75, 0.2);
 
-    const carpet = MeshBuilder.CreateBox('mosqueCarpet', { width: 22.5, height: 0.18, depth: 22.5 }, this.scene);
-    carpet.position.set(this.mosquePos.x, this.mosquePos.y + 0.15, this.mosquePos.z);
+    const carpet = MeshBuilder.CreateBox('mosqueCarpet', { width: 22.5, height: 0.25, depth: 22.5 }, this.scene);
+    carpet.position.set(this.mosquePos.x, this.mosquePos.y + 0.45, this.mosquePos.z);
     carpet.material = carpetMat;
 
     const mihrab = MeshBuilder.CreateBox('mosqueMihrab', { width: 3.4, height: 6.0, depth: 0.7 }, this.scene);
-    mihrab.position.set(this.mosquePos.x, this.mosquePos.y + 3.0, this.mosquePos.z + 11.4);
+    mihrab.position.set(this.mosquePos.x, this.mosquePos.y + 3.2, this.mosquePos.z + 11.4);
     mihrab.material = goldMat;
 
     const robeMat = new PBRMaterial('worshipperMat', this.scene);
@@ -68,7 +68,7 @@ export class MosqueWorshipAndAdhan {
     for (let i = -3; i <= 3; i++) {
       if (i === 0) continue;
       const pRoot = new TransformNode(`worshipper_${i}`, this.scene);
-      pRoot.position.set(this.mosquePos.x + i * 2.2, this.mosquePos.y + 0.25, this.mosquePos.z + 5.5);
+      pRoot.position.set(this.mosquePos.x + i * 2.2, this.mosquePos.y + 0.58, this.mosquePos.z + 5.5);
 
       const body = MeshBuilder.CreateCylinder(`wBody_${i}`, { diameter: 0.45, height: 1.45, tessellation: 14 }, this.scene);
       body.parent = pRoot;
@@ -110,9 +110,7 @@ export class MosqueWorshipAndAdhan {
         osc.start(start);
         osc.stop(start + 0.92);
       });
-    } catch {
-      // Ses izni
-    }
+    } catch {}
 
     setTimeout(() => (this.adhanPlaying = false), 14000);
   }
