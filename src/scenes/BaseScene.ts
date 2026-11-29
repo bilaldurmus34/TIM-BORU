@@ -1,5 +1,3 @@
-import { TacticalDroneAndSonar } from '../systems/TacticalDroneAndSonar';
-import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { Color3, Color4, Engine, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, WebGPUEngine } from '@babylonjs/core';
 import { GameConfig } from '../core/GameConfig';
 import { PerformanceManager } from '../core/PerformanceManager';
@@ -19,12 +17,14 @@ import { InputManager } from '../systems/InputManager';
 import { RadioAndKillstreak } from '../systems/RadioAndKillstreak';
 import { SquadAndBotAI } from '../systems/SquadAndBotAI';
 import { SurvivalConsumables } from '../systems/SurvivalConsumables';
+import { TacticalDroneAndSonar } from '../systems/TacticalDroneAndSonar';
 import { TacticalMechanics } from '../systems/TacticalMechanics';
 import { ThrowablesAndTraps } from '../systems/ThrowablesAndTraps';
 import { WeaponAttachments } from '../systems/WeaponAttachments';
 import { KillFeedAndEmotes } from '../ui/KillFeedAndEmotes';
 import { CityDetailsAndProps } from '../world/CityDetailsAndProps';
 import { DynamicWeatherAndTime } from '../world/DynamicWeatherAndTime';
+import { InteractiveDoorsAndGlass } from '../world/InteractiveDoorsAndGlass';
 import { LandmarksAndProps } from '../world/LandmarksAndProps';
 import { MarmaraWorld } from '../world/MarmaraWorld';
 import { SeaAndAirTraffic } from '../world/SeaAndAirTraffic';
@@ -48,7 +48,6 @@ export interface HudTelemetry {
   isAiming: boolean;
   survivalSec: number;
 }
-
 export class BaseScene {
   private readonly scene: Scene;
   private readonly atmosphere: RealisticAtmosphere;
@@ -56,6 +55,7 @@ export class BaseScene {
   private readonly weather: DynamicWeatherAndTime;
   private readonly world: MarmaraWorld;
   private readonly landmarks: LandmarksAndProps;
+  private readonly doorsAndGlass: InteractiveDoorsAndGlass;
   private readonly traffic: SeaAndAirTraffic;
   public readonly combat: CombatAndVehicles;
   public readonly attachments: WeaponAttachments;
@@ -64,6 +64,7 @@ export class BaseScene {
   private readonly throwables: ThrowablesAndTraps;
   private readonly ballistics: AdvancedBallistics;
   private readonly allySquad: SquadAndBotAI;
+  private readonly droneSonar: TacticalDroneAndSonar;
   private readonly feedback: CombatFeedback;
   private readonly shellFx: FootstepAndShellFx;
   private readonly enemies: EnemySquadSystem;
@@ -86,9 +87,6 @@ export class BaseScene {
   private onHitmarker?: (dmg: number, isHead: boolean) => void;
 
   constructor(
-      private readonly droneSonar = new TacticalDroneAndSonar(this.scene);
-  private readonly doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
-
     engine: Engine | WebGPUEngine,
     input: InputManager,
     isMobile: boolean,
@@ -106,7 +104,6 @@ export class BaseScene {
 
     this.scene = new Scene(engine);
     this.scene.clearColor = new Color4(0.45, 0.65, 0.85, 1.0);
-
     this.atmosphere = new RealisticAtmosphere(this.scene);
     this.unrealGI = new UnrealLightingAndGI(this.scene);
     this.weather = new DynamicWeatherAndTime(this.scene, this.atmosphere.sunLight);
@@ -114,6 +111,7 @@ export class BaseScene {
 
     this.world = new MarmaraWorld(this.scene);
     this.landmarks = new LandmarksAndProps(this.scene, this.world);
+    this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
     this.traffic = new SeaAndAirTraffic(this.scene);
 
@@ -124,13 +122,13 @@ export class BaseScene {
     this.throwables = new ThrowablesAndTraps(this.scene);
     this.ballistics = new AdvancedBallistics();
     this.allySquad = new SquadAndBotAI(this.scene, this.world);
+    this.droneSonar = new TacticalDroneAndSonar(this.scene);
     this.feedback = new CombatFeedback(this.scene);
     this.shellFx = new FootstepAndShellFx(this.scene);
     this.enemies = new EnemySquadSystem(this.scene, this.world);
 
     this.playerRoot = new TransformNode('playerRoot', this.scene);
     this.playerRoot.position = new Vector3(-1850, 256, -150);
-
     this.soldier = new SoldierModel(this.scene, this.playerRoot, (meshes) => {
       meshes.forEach((m) => this.atmosphere.addShadowCaster(m));
     });
@@ -138,20 +136,21 @@ export class BaseScene {
     this.cameraRig = new CameraRig(this.scene, this.playerRoot);
     new UltraHdShaders(this.scene, this.cameraRig.getCamera(), isMobile);
     this.dropSystem = new DropSystem(this.scene, this.playerRoot);
-
     this.soldier.setPerspective('TPS', this.cameraRig.getCamera());
     this.world.updateChunks(this.playerRoot.position, this.perf.viewRadius);
     this.bindKeys(radio);
   }
   private bindKeys(radio: RadioAndKillstreak): void {
     window.addEventListener('keydown', (e) => {
-            if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
-        const count = this.droneSonar.triggerReconScan(this.playerRoot.position, this.enemies.bots.map((b) => b.root.position));
-        if (count >= 0) radio.showMessage(`🛸 İHA Taraması: 260m içinde ${count} rakip tespit edildi!`, '#38bdf8');
+      if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
+      if (e.code === 'KeyK' && this.dropSystem.phase === 'landed') {
+        const count = this.droneSonar.triggerReconScan(
+          this.playerRoot.position,
+          this.enemies.bots.map((b) => b.root.position)
+        );
+        if (count >= 0) radio.showMessage(`🛸 İHA: 260m içinde ${count} rakip tespit edildi!`, '#38bdf8');
         else radio.showMessage(`⏳ İHA Hazırlanıyor (${this.droneSonar.getCooldownSec()} sn)`, '#94a3b8');
       }
-
-      if (e.code === 'KeyG' && this.dropSystem.phase === 'landed') this.throwPlayerGrenade();
       if (e.code === 'KeyX' && this.dropSystem.phase === 'landed') {
         const cam = this.cameraRig.getCamera();
         this.throwables.throwMolotov(cam.globalPosition, cam.getDirection(Vector3.Forward()));
@@ -253,6 +252,7 @@ export class BaseScene {
       this.attachments.scope,
       this.leanDir
     );
+    this.droneSonar.update(dt);
     this.dropSystem.updatePlane(dt, this.playerRoot);
     this.tactical.update(dt, this.playerRoot.position, (dmg) => {
       this.combat.health = Math.max(0, this.combat.health - dmg);
@@ -340,6 +340,7 @@ export class BaseScene {
           cam,
           (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult),
           (hitName, dmg) => {
+            if (this.doorsAndGlass.tryBreakGlass(hitName)) return;
             const barrelPos = this.landmarks.detonateBarrel(hitName);
             if (barrelPos) {
               this.triggerExplosionAt(barrelPos, 11);
@@ -348,11 +349,7 @@ export class BaseScene {
             const res = this.enemies.damageEnemy(hitName, dmg);
             if (res.hit && res.position) {
               const dist = Vector3.Distance(this.playerRoot.position, res.position);
-              const scaledDmg = this.ballistics.calculateDistanceDamage(
-                res.finalDamage,
-                dist,
-                this.combat.weaponIndex === 2
-              );
+              const scaledDmg = this.ballistics.calculateDistanceDamage(res.finalDamage, dist, this.combat.weaponIndex === 2);
               this.onHitmarker?.(scaledDmg, res.isHeadshot);
               this.feedback.spawnHitSpark(res.position);
               if (res.eliminated) {
@@ -361,9 +358,7 @@ export class BaseScene {
                 this.killFeed.pushKill('Sen', 'Rakip Asker', this.combat.getCurrentWeapon().name, res.isHeadshot);
               }
             } else {
-              this.shellFx.spawnBulletHole(
-                this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18))
-              );
+              this.shellFx.spawnBulletHole(this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18)));
             }
           }
         );
@@ -373,24 +368,17 @@ export class BaseScene {
         }
       }
       if (state.reloadPressed) this.combat.reload();
-      const veh = this.combat.vehicles.find(
-        (v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5
-      );
-      const lootIdx = this.world.lootDrops.findIndex(
-        (l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3
-      );
-      const crateIdx = this.feedback.deathCrates.findIndex(
-        (c) => Vector3.Distance(c.mesh.position, this.playerRoot.position) < 3.2
-      );
+      const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
+      const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
+      const crateIdx = this.feedback.deathCrates.findIndex((c) => Vector3.Distance(c.mesh.position, this.playerRoot.position) < 3.2);
       const dropPos = this.tactical.getAirdropPos();
       const nearAirdrop = dropPos && Vector3.Distance(dropPos, this.playerRoot.position) < 4.5;
+      const nearDoor = this.doorsAndGlass.hasNearbyDoor(this.playerRoot.position);
 
       if (this.combat.mountedVehicle) {
         promptText = `[F] ${this.combat.mountedVehicle.name} İn`;
         if (state.interactPressed) {
-          this.playerRoot.position
-            .copyFrom(this.combat.mountedVehicle.mesh.position)
-            .addInPlace(new Vector3(2.2, 0, 0));
+          this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
           this.combat.mountedVehicle = null;
           this.soldier.root.setEnabled(true);
         }
@@ -402,6 +390,9 @@ export class BaseScene {
           this.combat.health = 100;
           this.combat.reserveAmmo += 60;
         }
+      } else if (nearDoor) {
+        promptText = '[F] Kapıyı Aç / Kapat';
+        if (state.interactPressed) this.doorsAndGlass.tryToggleNearbyDoor(this.playerRoot.position);
       } else if (crateIdx >= 0) {
         promptText = '[F] Rakip Ganimet Sandığını Al';
         if (state.interactPressed || SettingsStore.data.autoLoot) {
@@ -443,9 +434,7 @@ export class BaseScene {
           this.soldier.root.rotation.y = Math.atan2(dir.x, dir.z);
           const mult = (this.stance === 'prone' ? 0.35 : this.stance === 'crouch' ? 0.6 : 1) * boost.speedBonus;
           speedNow =
-            (state.sprint && this.stance === 'stand'
-              ? GameConfig.PLAYER.sprintSpeed
-              : GameConfig.PLAYER.walkSpeed) * mult;
+            (state.sprint && this.stance === 'stand' ? GameConfig.PLAYER.sprintSpeed : GameConfig.PLAYER.walkSpeed) * mult;
           const next = this.playerRoot.position.add(dir.scale(speedNow * dt));
           if (!this.checkWallCollision(next)) {
             this.playerRoot.position.x = next.x;
