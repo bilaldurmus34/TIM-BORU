@@ -137,7 +137,7 @@ export class BaseScene {
     this.doorsAndGlass = new InteractiveDoorsAndGlass(this.scene, this.world);
     new CityDetailsAndProps(this.scene, this.world);
     new IstanbulArchitecture(this.scene, this.world);
-    new RealGlbWorldAssets(this.scene, this.world);
+    new DynamicGlbWorldLoader(this.scene, this.world);
     new ContinuousHighwayNetwork(this.scene, this.world);
     new EnvironmentPropsAndTerrainDetail(this.scene, this.world);
     this.realTraffic = new RealisticTrafficAndVehicles(this.scene, this.world);
