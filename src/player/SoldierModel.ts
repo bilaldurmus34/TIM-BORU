@@ -37,7 +37,7 @@ export class SoldierModel {
     this.weapons3D = new RealisticWeapons3D(scene);
     this.weaponRoot = this.weapons3D.root;
     this.weaponRoot.parent = this.root;
-    this.weaponRoot.position.set(0.16, 1.32, 0.24);
+    this.weaponRoot.position.set(0.18, 1.32, 0.25);
 
     this.muzzleFlash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.2 }, scene);
     this.muzzleFlash.parent = this.weaponRoot;
@@ -47,49 +47,35 @@ export class SoldierModel {
     this.muzzleFlash.material = fMat;
     this.muzzleFlash.isVisible = false;
 
-    this.autoDetectSoldierGlb(onLoaded);
+    this.loadSoldierModel(onLoaded);
   }
 
-  private async autoDetectSoldierGlb(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
-    try {
-      const resp = await fetch('./models/manifest.json');
-      if (!resp.ok) return;
-      const files: string[] = await resp.json();
+  private async loadSoldierModel(onLoaded?: (meshes: AbstractMesh[]) => void): Promise<void> {
+    const paths = ['./models/', './models/glg/'];
+    for (const base of paths) {
+      try {
+        const res = await SceneLoader.ImportMeshAsync('', base, 'characters_tactical_soldier_blockout.glb', this.scene);
+        const glbRoot = res.meshes.at(0);
+        if (!glbRoot) continue;
 
-      for (const fileName of files) {
-        const res = await SceneLoader.ImportMeshAsync('', './models/', fileName, this.scene);
-        const root = res.meshes.at(0);
-        if (!root) continue;
+        this.fallbackBody.dispose();
+        glbRoot.parent = this.root;
+        glbRoot.position = Vector3.Zero();
+        glbRoot.rotationQuaternion = null;
+        glbRoot.rotation.y = 0;
 
-        root.computeWorldMatrix(true);
-        const b = root.getHierarchyBoundingVectors(true);
-        const w = Math.max(0.01, b.max.x - b.min.x);
-        const h = Math.max(0.01, b.max.y - b.min.y);
-        const d = Math.max(0.01, b.max.z - b.min.z);
+        glbRoot.computeWorldMatrix(true);
+        const bounds = glbRoot.getHierarchyBoundingVectors(true);
+        const h = Math.max(0.1, bounds.max.y - bounds.min.y);
+        const scaleFactor = 1.8 / h;
+        glbRoot.scaling = new Vector3(scaleFactor, scaleFactor, scaleFactor);
 
-        // İnsan vücut oranı: yükseklik, genişlik ve derinliğin en az 1.9 katı
-        if (h > w * 1.9 && h > d * 1.9) {
-          this.fallbackBody.dispose();
-          root.parent = this.root;
-          root.position = Vector3.Zero();
-          root.rotationQuaternion = null;
-          root.rotation.y = 0;
-
-          const scaleFactor = 1.8 / h;
-          root.scaling = new Vector3(scaleFactor, scaleFactor, scaleFactor);
-
-          this.glbMeshes = res.meshes;
-          this.isGlbLoaded = true;
-          this.glbMeshes.forEach((m) => (m.isPickable = false));
-          onLoaded?.(this.glbMeshes);
-          return;
-        } else {
-          // İnsan değilse bu geçici yüklemeyi temizle
-          res.meshes.forEach((m) => m.dispose());
-        }
-      }
-    } catch (err) {
-      console.warn('Otomatik asker tespiti uyarısı:', err);
+        this.glbMeshes = res.meshes;
+        this.isGlbLoaded = true;
+        this.glbMeshes.forEach((m) => (m.isPickable = false));
+        onLoaded?.(this.glbMeshes);
+        return;
+      } catch {}
     }
   }
 
@@ -103,7 +89,7 @@ export class SoldierModel {
 
     if (isTps) {
       this.weaponRoot.parent = this.root;
-      this.weaponRoot.position.set(0.16, 1.32, 0.24);
+      this.weaponRoot.position.set(0.18, 1.32, 0.25);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
       this.weaponRoot.parent = camera;
