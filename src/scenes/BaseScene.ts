@@ -233,9 +233,19 @@ export class BaseScene {
       this.soldier.root.setEnabled(!state.aimHeld);
     }
 
-    this.cameraRig.update(state.lookDeltaX, state.lookDeltaY, dt, state.aimHeld, this.attachments.getScopeFov(), this.attachments.scope, this.leanDir);
+    this.cameraRig.update(
+      state.lookDeltaX,
+      state.lookDeltaY,
+      dt,
+      state.aimHeld,
+      this.attachments.getScopeFov(),
+      this.attachments.scope,
+      this.leanDir
+    );
     this.dropSystem.updatePlane(dt, this.playerRoot);
-    this.tactical.update(dt, this.playerRoot.position, (dmg) => { this.combat.health = Math.max(0, this.combat.health - dmg); });
+    this.tactical.update(dt, this.playerRoot.position, (dmg) => {
+      this.combat.health = Math.max(0, this.combat.health - dmg);
+    });
 
     this.throwables.update(dt, (pos, radius, burnDmg) => {
       for (const bot of [...this.enemies.bots]) {
@@ -267,7 +277,9 @@ export class BaseScene {
     } else if (this.dropSystem.phase === 'parachute') {
       promptText = 'Paraşütle Süzülüyorsun (WASD)';
       const yaw = this.cameraRig.getYaw();
-      const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).scale(state.moveZ).add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
+      const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw))
+        .scale(state.moveZ)
+        .add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
       if (dir.lengthSquared() > 0.001) {
         dir.normalize();
         this.soldier.root.rotation.y = Math.atan2(dir.x, dir.z);
@@ -288,7 +300,7 @@ export class BaseScene {
         this.combat.health = Math.max(0, this.combat.health - res.hpDamage);
       });
 
-      const nearBot = this.enemies.bots[0] ?? null;
+      const nearBot = this.enemies.bots.at(0) ?? null;
       this.allySquad.update(dt, this.playerRoot.position, true, nearBot ? nearBot.root.position : null, (dmg) => {
         if (!nearBot) return;
         const res = this.enemies.damageEnemy(`enemyBody_${nearBot.id}`, dmg);
@@ -304,71 +316,105 @@ export class BaseScene {
       this.cameraRig.setEyeHeight(GameConfig.PLAYER.eyeHeight * scaleY);
 
       if (!state.fireHeld) this.singleShotLock = false;
-      const canFire = state.fireHeld && !this.combat.mountedVehicle && (this.attachments.fireMode === 'OTOMATİK' || !this.singleShotLock);
+      const canFire =
+        state.fireHeld &&
+        !this.combat.mountedVehicle &&
+        (this.attachments.fireMode === 'OTOMATİK' || !this.singleShotLock);
 
       if (canFire) {
         this.singleShotLock = true;
         const recMult = this.attachments.getRecoilMultiplier();
         const cam = this.cameraRig.getCamera();
-        const fired = this.combat.tryFire(cam, (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult), (hitName, dmg) => {
-          const barrelPos = this.landmarks.detonateBarrel(hitName);
-          if (barrelPos) { this.triggerExplosionAt(barrelPos, 11); return; }
-          const res = this.enemies.damageEnemy(hitName, dmg);
-          if (res.hit && res.position) {
-            const dist = Vector3.Distance(this.playerRoot.position, res.position);
-            const scaledDmg = this.ballistics.calculateDistanceDamage(res.finalDamage, dist, this.combat.weaponIndex === 2);
-            this.onHitmarker?.(scaledDmg, res.isHeadshot);
-            this.feedback.spawnHitSpark(res.position);
-            if (res.eliminated) {
-              this.combat.kills++;
-              this.feedback.spawnDeathCrate(res.position);
-              this.killFeed.pushKill('Sen', 'Rakip Asker', this.combat.getCurrentWeapon().name, res.isHeadshot);
+        const fired = this.combat.tryFire(
+          cam,
+          (p, y) => this.cameraRig.addRecoil(p * recMult, y * recMult),
+          (hitName, dmg) => {
+            const barrelPos = this.landmarks.detonateBarrel(hitName);
+            if (barrelPos) {
+              this.triggerExplosionAt(barrelPos, 11);
+              return;
             }
-          } else {
-            this.shellFx.spawnBulletHole(this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18)));
+            const res = this.enemies.damageEnemy(hitName, dmg);
+            if (res.hit && res.position) {
+              const dist = Vector3.Distance(this.playerRoot.position, res.position);
+              const scaledDmg = this.ballistics.calculateDistanceDamage(
+                res.finalDamage,
+                dist,
+                this.combat.weaponIndex === 2
+              );
+              this.onHitmarker?.(scaledDmg, res.isHeadshot);
+              this.feedback.spawnHitSpark(res.position);
+              if (res.eliminated) {
+                this.combat.kills++;
+                this.feedback.spawnDeathCrate(res.position);
+                this.killFeed.pushKill('Sen', 'Rakip Asker', this.combat.getCurrentWeapon().name, res.isHeadshot);
+              }
+            } else {
+              this.shellFx.spawnBulletHole(
+                this.playerRoot.position.add(cam.getDirection(Vector3.Forward()).scale(18))
+              );
+            }
           }
-        });
+        );
         if (fired) {
           this.soldier.triggerFireEffect();
           this.shellFx.ejectShell(cam.globalPosition, cam.getDirection(Vector3.Right()));
         }
       }
       if (state.reloadPressed) this.combat.reload();
-
-      const veh = this.combat.vehicles.find((v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5);
-      const lootIdx = this.world.lootDrops.findIndex((l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3);
-      const crateIdx = this.feedback.deathCrates.findIndex((c) => Vector3.Distance(c.mesh.position, this.playerRoot.position) < 3.2);
+      const veh = this.combat.vehicles.find(
+        (v) => Vector3.Distance(v.mesh.position, this.playerRoot.position) < 4.5
+      );
+      const lootIdx = this.world.lootDrops.findIndex(
+        (l) => Vector3.Distance(l.mesh.position, this.playerRoot.position) < 3
+      );
+      const crateIdx = this.feedback.deathCrates.findIndex(
+        (c) => Vector3.Distance(c.mesh.position, this.playerRoot.position) < 3.2
+      );
       const dropPos = this.tactical.getAirdropPos();
       const nearAirdrop = dropPos && Vector3.Distance(dropPos, this.playerRoot.position) < 4.5;
 
       if (this.combat.mountedVehicle) {
         promptText = `[F] ${this.combat.mountedVehicle.name} İn`;
         if (state.interactPressed) {
-          this.playerRoot.position.copyFrom(this.combat.mountedVehicle.mesh.position).addInPlace(new Vector3(2.2, 0, 0));
+          this.playerRoot.position
+            .copyFrom(this.combat.mountedVehicle.mesh.position)
+            .addInPlace(new Vector3(2.2, 0, 0));
           this.combat.mountedVehicle = null;
           this.soldier.root.setEnabled(true);
         }
       } else if (nearAirdrop) {
         promptText = '[F] Yardım Sandığını Aç (JNG-90 Bora + Zırh)';
         if (state.interactPressed && this.tactical.collectAirdrop()) {
-          this.selectWeaponSlot(2); this.combat.armor = 100; this.combat.health = 100; this.combat.reserveAmmo += 60;
+          this.selectWeaponSlot(2);
+          this.combat.armor = 100;
+          this.combat.health = 100;
+          this.combat.reserveAmmo += 60;
         }
       } else if (crateIdx >= 0) {
         promptText = '[F] Rakip Ganimet Sandığını Al';
         if (state.interactPressed || SettingsStore.data.autoLoot) {
           const c = this.feedback.collectCrate(crateIdx);
-          if (c) { this.combat.health = Math.min(100, this.combat.health + c.heal); this.combat.reserveAmmo += c.ammo; }
+          if (c) {
+            this.combat.health = Math.min(100, this.combat.health + c.heal);
+            this.combat.reserveAmmo += c.ammo;
+          }
         }
       } else if (veh) {
         promptText = `[F] ${veh.name} Bin`;
-        if (state.interactPressed) { this.combat.mountedVehicle = veh; this.soldier.root.setEnabled(false); }
+        if (state.interactPressed) {
+          this.combat.mountedVehicle = veh;
+          this.soldier.root.setEnabled(false);
+        }
       } else if (lootIdx >= 0) {
         const item = this.world.lootDrops[lootIdx];
         promptText = `[F] Al: ${item.label}`;
         if (state.interactPressed || SettingsStore.data.autoLoot) {
           if (item.type === 'armor') this.combat.armor = Math.min(100, this.combat.armor + item.amount);
           else this.combat.health = Math.min(100, this.combat.health + item.amount);
-          this.combat.reserveAmmo += 30; item.mesh.dispose(); this.world.lootDrops.splice(lootIdx, 1);
+          this.combat.reserveAmmo += 30;
+          item.mesh.dispose();
+          this.world.lootDrops.splice(lootIdx, 1);
         }
       }
 
@@ -378,21 +424,37 @@ export class BaseScene {
       } else {
         this.combat.updateMatchAndVehicles(dt, this.playerRoot.position, 0, 0);
         const yaw = this.cameraRig.getYaw();
-        const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).scale(state.moveZ).add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
+        const dir = new Vector3(Math.sin(yaw), 0, Math.cos(yaw))
+          .scale(state.moveZ)
+          .add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(state.moveX));
         if (dir.lengthSquared() > 0.001) {
           dir.normalize();
           this.soldier.root.rotation.y = Math.atan2(dir.x, dir.z);
           const mult = (this.stance === 'prone' ? 0.35 : this.stance === 'crouch' ? 0.6 : 1) * boost.speedBonus;
-          speedNow = (state.sprint && this.stance === 'stand' ? GameConfig.PLAYER.sprintSpeed : GameConfig.PLAYER.walkSpeed) * mult;
+          speedNow =
+            (state.sprint && this.stance === 'stand'
+              ? GameConfig.PLAYER.sprintSpeed
+              : GameConfig.PLAYER.walkSpeed) * mult;
           const next = this.playerRoot.position.add(dir.scale(speedNow * dt));
-          if (!this.checkWallCollision(next)) { this.playerRoot.position.x = next.x; this.playerRoot.position.z = next.z; }
+          if (!this.checkWallCollision(next)) {
+            this.playerRoot.position.x = next.x;
+            this.playerRoot.position.z = next.z;
+          }
         }
         const gY = Math.max(-0.4, this.world.getHeightAt(this.playerRoot.position.x, this.playerRoot.position.z));
         if (this.playerRoot.position.y <= gY + 0.08 && this.verticalVelocity <= 0) this.isGrounded = true;
-        if (state.jumpPressed && this.isGrounded) { this.stance = 'stand'; this.verticalVelocity = 8.4; this.isGrounded = false; }
+        if (state.jumpPressed && this.isGrounded) {
+          this.stance = 'stand';
+          this.verticalVelocity = 8.4;
+          this.isGrounded = false;
+        }
         this.verticalVelocity -= 21.0 * dt;
         this.playerRoot.position.y += this.verticalVelocity * dt;
-        if (this.playerRoot.position.y <= gY && this.verticalVelocity <= 0) { this.playerRoot.position.y = gY; this.verticalVelocity = 0; this.isGrounded = true; }
+        if (this.playerRoot.position.y <= gY && this.verticalVelocity <= 0) {
+          this.playerRoot.position.y = gY;
+          this.verticalVelocity = 0;
+          this.isGrounded = true;
+        }
       }
     }
 
@@ -406,3 +468,27 @@ export class BaseScene {
 
     this.onHudUpdate?.({
       regionLabel: `${reg.city} • ${reg.district} | Leş: ${this.combat.kills}`,
+      health: Math.round(this.combat.health),
+      armor: Math.round(this.combat.armor),
+      energy: Math.round(this.consumables.energy),
+      weaponName: `${w.name} [${this.attachments.scope} • ${this.attachments.fireMode}]`,
+      ammoText: this.combat.isReloading ? 'Dolduruluyor...' : `${this.combat.ammoInMag} / ${this.combat.reserveAmmo}`,
+      alive: this.enemies.bots.length + 1,
+      kills: this.combat.kills,
+      zoneRadius: Math.round(this.combat.zoneRadius),
+      vehicleLabel: this.combat.mountedVehicle
+        ? `${this.combat.mountedVehicle.name} (%${Math.round(this.combat.mountedVehicle.fuel)})`
+        : '',
+      promptText,
+      playerX: this.playerRoot.position.x,
+      playerZ: this.playerRoot.position.z,
+      playerYaw: this.cameraRig.getYaw(),
+      dropPhase: this.dropSystem.phase,
+      isAiming: state.aimHeld,
+      survivalSec: this.combat.matchSeconds
+    });
+  }
+
+  public getScene(): Scene { return this.scene; }
+  public dispose(): void { this.scene.dispose(); }
+}
