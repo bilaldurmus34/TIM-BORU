@@ -88,6 +88,12 @@ export class MarmaraWorld {
     const onB1 = x >= -1720 && x <= -1615 && Math.abs(z - 115) < 8;
     const onB2 = x >= -1720 && x <= -1615 && Math.abs(z - 420) < 8;
     if (onB1 || onB2) return 14.0;
+        const kDist = Math.hypot(x + 350, z + 480);
+    const dDist = Math.hypot(x - 1050, z + 380);
+    const mountain = Math.max(0, 135 - kDist * 0.28) + Math.max(0, 110 - dDist * 0.26);
+    const hills = (Math.sin(x * 0.0055) + Math.cos(z * 0.0055)) * 9;
+    return Math.max(0.2, hills + mountain);
+
 
     if (z > 620) return -3.5;
     if (x > -1690 && x < -1645 && z > -350 && z < 620) return -4.0;
