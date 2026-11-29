@@ -37,7 +37,7 @@ export class SoldierModel {
     this.weapons3D = new RealisticWeapons3D(scene);
     this.weaponRoot = this.weapons3D.root;
     this.weaponRoot.parent = this.root;
-    this.weaponRoot.position.set(0.18, 1.32, 0.25);
+    this.weaponRoot.position.set(0.2, 1.28, 0.28);
 
     this.muzzleFlash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.2 }, scene);
     this.muzzleFlash.parent = this.weaponRoot;
@@ -60,15 +60,17 @@ export class SoldierModel {
 
         this.fallbackBody.dispose();
         glbRoot.parent = this.root;
-        glbRoot.position = Vector3.Zero();
         glbRoot.rotationQuaternion = null;
-        glbRoot.rotation.y = 0;
+        // Z-up -> Y-up dikey hizalama
+        glbRoot.rotation.x = -Math.PI / 2;
+        glbRoot.rotation.y = Math.PI;
 
         glbRoot.computeWorldMatrix(true);
         const bounds = glbRoot.getHierarchyBoundingVectors(true);
         const h = Math.max(0.1, bounds.max.y - bounds.min.y);
         const scaleFactor = 1.8 / h;
         glbRoot.scaling = new Vector3(scaleFactor, scaleFactor, scaleFactor);
+        glbRoot.position = new Vector3(0, 0.9, 0);
 
         this.glbMeshes = res.meshes;
         this.isGlbLoaded = true;
@@ -89,7 +91,7 @@ export class SoldierModel {
 
     if (isTps) {
       this.weaponRoot.parent = this.root;
-      this.weaponRoot.position.set(0.18, 1.32, 0.25);
+      this.weaponRoot.position.set(0.2, 1.28, 0.28);
       this.weaponRoot.rotation.set(0, 0, 0);
     } else {
       this.weaponRoot.parent = camera;
